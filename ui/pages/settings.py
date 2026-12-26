@@ -14,6 +14,7 @@ from ui import theme
 
 def render():
     theme.page_header("Settings", "Detection parameters and system preferences.")
+    theme.message("Not connected yet", "Changes here are not saved and do not affect the detector.", "puzzled", "note")
     
     # Audio Processing Settings
     st.subheader("Audio Processing")
@@ -132,7 +133,7 @@ def render():
     
     with col1:
         if st.button("Save Settings", type="primary"):
-            st.success("Settings saved successfully!")
+            st.info("Settings are not stored yet.")
     
     with col2:
         if st.button("Reset to Defaults"):

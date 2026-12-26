@@ -20,7 +20,7 @@ COLUMNS = 162  # divisible by the six signs
 
 
 def main():
-    path = ROOT / "assets" / "train_sound.mp3"
+    path = ROOT / "assets" / "samples" / "passby_b.ogg"
     audio, sr = AudioLoader(SAMPLE_RATE, None).load(str(path))
     level = np.abs(librosa.stft(audio, n_fft=N_FFT)).mean(axis=1)
     db = librosa.amplitude_to_db(level, ref=np.max)
@@ -33,7 +33,7 @@ def main():
         "spectrum": spectrum.astype(float).round(3).tolist(),
         "nyquist": sr / 2,
         "signs": result["signs"],
-        "probability": result["sound_only"]["probability"],
+        "probability": result["defect_score"],
     }
     target = ROOT / "web" / "static" / "data" / "signal.json"
     target.write_text(json.dumps(out, separators=(",", ":")))

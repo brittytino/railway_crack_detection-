@@ -24,11 +24,28 @@ nav.addEventListener('click', (e) => { if (e.target.closest('a')) toggle(false);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { toggle(false); menu.focus(); } });
 document.addEventListener('click', (e) => { if (!bar.contains(e.target)) toggle(false); });
 
+let revealBoard = () => {};
 initRail();
 initAnalyzer();
-initFaults();
+fetch('/static/data/faults.json').then((r) => r.json()).then((peaks) => { initFaults(peaks); revealBoard(); });
 
 fetch('/static/data/signal.json').then((r) => r.json()).then((data) => { initSigns(data); initSignal(data); ScrollTrigger.refresh(); });
+
+/* Measured results of the model in use */
+fetch('/api/model').then((r) => r.json()).then((m) => {
+  $$('[data-model=features]').forEach((el) => { el.textContent = m.features; });
+  const values = { caught: m.test.caught, alarms: m.test.false_alarms, harsh: m.harsh?.caught, learned: m.training_recordings };
+  $$('[data-count]').forEach((el) => {
+    const end = values[el.dataset.count];
+    if (end === undefined) { el.parentElement.hidden = true; return; }
+    const show = (v) => { el.textContent = el.dataset.count === 'learned' ? Math.round(v).toLocaleString('en') : `${Math.round(v * 100)}%`; };
+    show(end);
+    if (calm) return;
+    const n = { v: 0 };
+    gsap.to(n, { v: end, duration: 1.3, ease: 'power3.out', onUpdate: () => show(n.v), scrollTrigger: { trigger: '#posts', start: 'top 88%', once: true } });
+  });
+  $('#posts-note').textContent = `Measured on ${m.test.recordings.toLocaleString('en')} recordings kept out of training. The model learned from ${m.source}${m.harsh ? ', so expect different results on real track until you train it on your own recordings' : ''}.`;
+});
 
 /* Workspace tabs */
 const tabs = $('.work-tabs'), shot = $('#work-shot');
@@ -77,12 +94,8 @@ if (calm) {
   $$('[data-reveal]').forEach((el) => {
     gsap.from(el, { y: 44, opacity: 0, duration: .9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
   });
-  ScrollTrigger.create({ trigger: '#board', start: 'top 82%', once: true, onEnter: () => gsap.from('#board li', { opacity: 0, x: -40, duration: .7, stagger: .09, ease: 'power3.out' }) });
+  revealBoard = () => ScrollTrigger.create({ trigger: '#board', start: 'top 82%', once: true, onEnter: () => gsap.from('#board li', { opacity: 0, x: -40, duration: .7, stagger: .09, ease: 'power3.out' }) });
   gsap.from('.shot', { y: 90, scale: .94, ease: 'none', scrollTrigger: { trigger: '.shot', start: 'top bottom', end: 'top 35%', scrub: .6 } });
   gsap.to('.hero-copy', { yPercent: 16, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-  $$('[data-count]').forEach((el) => {
-    const end = +el.dataset.count, n = { v: 0 };
-    gsap.to(n, { v: end, duration: 1.3, ease: 'power3.out', onUpdate: () => { el.textContent = Math.round(n.v).toLocaleString('en'); }, scrollTrigger: { trigger: '#posts', start: 'top 88%', once: true } });
-  });
 }
 addEventListener('load', () => ScrollTrigger.refresh());

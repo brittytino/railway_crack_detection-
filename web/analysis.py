@@ -1,9 +1,6 @@
 """
-Runs the existing detection pipeline for the website.
-
-Same steps as the Streamlit Detect page (load, 300-8000 Hz band-pass,
-SmartCrackDetector). Nothing here decides a verdict: it only calls the
-detector and explains the score it returned.
+Prepares detector results for the website. The verdict comes from
+src.detection.detector; this module only shapes it for the browser.
 """
 
 import base64
@@ -13,22 +10,8 @@ import librosa
 import numpy as np
 
 from config.settings import HOP_LENGTH, N_FFT, SAMPLE_RATE
-from src.models.smart_detector import SmartCrackDetector
+from src.detection.detector import RailDetector, load_model
 from src.preprocessing.audio_loader import AudioLoader
-from src.preprocessing.noise_filter import NoiseFilter
-
-BAND_HZ = (300, 8000)
-
-# Mirrors SmartCrackDetector._calculate_crack_probability, for display only.
-# tests/test_web.py fails if the detector's rules and this table drift apart.
-SIGNS = [
-    ("zero_crossing_rate_mean", 0.15, 0.15),
-    ("spectral_centroid_mean", 2500, 0.12),
-    ("high_freq_energy", 0.01, 0.18),
-    ("onset_strength_std", 0.5, 0.10),
-    ("num_peaks", 10, 0.15),
-    ("rms_energy_std", 0.05, 0.10),
-]
 
 
 class UnreadableAudio(ValueError):
@@ -53,14 +36,16 @@ def spectrogram(audio: np.ndarray, sr: int, columns: int = 240, bands: int = 72)
     return {"rows": bands, "columns": picked.shape[1], "data": _u8(picked)}
 
 
-def _reading(result: dict) -> dict:
-    keys = ("is_crack", "status", "defect_type", "severity", "recommendation")
-    reading = {k: result[k] for k in keys}
-    reading["is_crack"] = bool(reading["is_crack"])
-    confidence = float(result["confidence"])
-    reading["confidence"] = confidence
-    reading["probability"] = confidence if reading["is_crack"] else 1 - confidence
-    return reading
+def model_summary() -> dict:
+    """What the active model learned from and how it did on held-out recordings."""
+    report = load_model()["report"]
+    keys = ("recordings", "caught", "caught_range", "false_alarms", "false_alarms_range", "caught_by_type")
+    return {
+        "source": report["source"], "trained": report["trained"],
+        "training_recordings": report["training_recordings"], "features": report["features"],
+        "test": {k: report["test"][k] for k in keys},
+        "harsh": {k: report["harsh"][k] for k in keys} if "harsh" in report else None,
+    }
 
 
 def analyze(path: Path, filename: str) -> dict:
@@ -71,31 +56,18 @@ def analyze(path: Path, filename: str) -> dict:
         raise UnreadableAudio("That file could not be read as audio.") from exc
     if not loader.validate_audio(audio, sr):
         raise UnreadableAudio("That recording is empty or silent.")
-    if len(audio) < N_FFT:
-        raise UnreadableAudio("That recording is too short. Use at least two seconds.")
+    if len(audio) < sr:
+        raise UnreadableAudio("That recording is too short. Use at least three seconds.")
 
-    clean = NoiseFilter(sample_rate=sr).bandpass_filter(audio, lowcut=BAND_HZ[0], highcut=BAND_HZ[1])
-    detector = SmartCrackDetector()
-    named = detector.analyze_audio(clean, sr, filename)
-    sound_only = detector.analyze_audio(clean, sr, "")
-    features = named["features"]
-
+    result = RailDetector().analyze(audio, sr)
+    clean = result.pop("filtered")
     return {
-        "file": filename,
+        **result,
+        "file": filename,  # shown back to the visitor; the detector never sees it
         "duration": len(audio) / sr,
         "sample_rate": sr,
         "samples": len(audio),
-        "rms": float(np.sqrt(np.mean(audio ** 2))),
-        "name_hint": detector._analyze_filename(filename),
-        "named": _reading(named),
-        "sound_only": _reading(sound_only),
-        "features": {k: float(v) for k, v in features.items()},
-        "signs": [
-            {"key": key, "value": float(features[key]), "limit": limit, "weight": weight,
-             "tripped": bool(features[key] > limit)}
-            for key, limit, weight in SIGNS
-        ],
-        "details": detector.get_detailed_analysis(features),
+        "trained_on": model_summary()["source"],
         "waveform": _u8(envelope(clean, 480)),
         "spectrogram": spectrogram(clean, sr),
     }

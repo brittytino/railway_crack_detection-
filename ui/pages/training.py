@@ -1,126 +1,74 @@
 """
-Training page - Train and evaluate models
+Training page - Train and evaluate models on your own recordings
 """
 
-import streamlit as st
-import numpy as np
 import sys
 from pathlib import Path
 
+import joblib
+import streamlit as st
+
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
-from src.utils.audio_utils import load_audio_files_from_directory
-from config.settings import *
+from src.detection.detector import CUSTOM_MODEL
+from src.detection.training import DatasetError, train_from_folders
 from ui import theme
+from ui.components.report import show_report
+
+MODEL_TYPES = {"Ensemble (All)": "ensemble", "Random Forest": "random_forest", "XGBoost": "xgboost", "SVM": "svm"}
 
 
 def render():
-    theme.page_header("Training", "Choose a dataset and a classifier for a training run.")
-    theme.message("This page is a preview", "Runs are simulated and the figures are examples. No model is trained or saved yet.", "puzzled", "note")
-    
-    # Dataset configuration
-    st.subheader("Dataset Configuration")
-    
+    theme.page_header("Training", "Train the detector on labelled recordings, then test it on ones it has not heard.")
+
+    if CUSTOM_MODEL.exists():
+        theme.message("Your own model is active", "The Detect page and the website both use it.", "happy", "go")
+        if st.button("Go back to the bundled model"):
+            CUSTOM_MODEL.unlink()
+            st.rerun()
+
+    st.subheader("Recordings")
     col1, col2 = st.columns(2)
-    
-    with col1:
-        healthy_dir = st.text_input(
-            "Healthy Rail Audio Directory",
-            value="data/raw/healthy",
-            help="Directory containing healthy rail audio samples"
-        )
-    
-    with col2:
-        defect_dir = st.text_input(
-            "Defective Rail Audio Directory",
-            value="data/raw/defective",
-            help="Directory containing defective rail audio samples"
-        )
-    
-    # Model selection
-    st.subheader("Model Configuration")
-    
-    model_type = st.selectbox(
-        "Select Model Type",
-        ["Random Forest", "XGBoost", "SVM", "Ensemble (All)"],
-        help="Choose the classification algorithm"
-    )
-    
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        use_augmentation = st.checkbox("Use GenAI Augmentation", value=True)
-    with col2:
-        augmentation_factor = st.slider("Augmentation Factor", 1, 5, 3)
-    with col3:
-        test_split = st.slider("Test Split", 0.1, 0.4, 0.2)
-    
-    # Training
+    healthy_dir = col1.text_input("Healthy Rail Audio Directory", value="data/raw/healthy",
+                                  help="Recordings of track that was inspected and found sound")
+    defect_dir = col2.text_input("Defective Rail Audio Directory", value="data/raw/defective",
+                                 help="Recordings of track with a confirmed defect")
+    st.caption("Name the defect type in a sub-folder or at the start of the file name (crack, corrugation, weld) to "
+               "train on types. These names are training labels only. No files yet? Run `python generate_sample_data.py`.")
+
+    st.subheader("Model")
+    model_type = st.selectbox("Select Model Type", list(MODEL_TYPES), help="Choose the classification algorithm")
+    col1, col2 = st.columns(2)
+    copies = col1.slider("Varied copies per training recording", 0, 5, 2,
+                         help="Changes level, tone and background. Test recordings are never varied.")
+    test_split = col2.slider("Share kept for testing", 0.1, 0.4, 0.25)
+
     if st.button("Start Training", type="primary"):
-        with st.spinner("Training in progress..."):
-            # Progress bars
-            progress_bar = st.progress(0)
-            status_text = st.empty()
-            
-            # Simulate training process
-            import time
-            
-            status_text.text("Loading dataset...")
-            progress_bar.progress(20)
-            time.sleep(1)
-            
-            status_text.text("Extracting features...")
-            progress_bar.progress(40)
-            time.sleep(1)
-            
-            if use_augmentation:
-                status_text.text("Generating synthetic samples...")
-                progress_bar.progress(60)
-                time.sleep(1)
-            
-            status_text.text("Training model...")
-            progress_bar.progress(80)
-            time.sleep(2)
-            
-            status_text.text("Evaluating...")
-            progress_bar.progress(100)
-            time.sleep(0.5)
-        
-        st.success("Simulated run finished")
-        
-        # Results
-        st.markdown("---")
-        st.subheader("Example results")
-        
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("Accuracy", "94.5%", "+2.3%")
-        col2.metric("Precision", "92.8%", "+1.8%")
-        col3.metric("Recall", "93.6%", "+2.1%")
-        col4.metric("F1-Score", "93.2%", "+2.0%")
-        
-        # Confusion matrix (mock)
-        with st.expander("Detailed Metrics"):
-            st.markdown("**Confusion Matrix:**")
-            st.code("""
-            Predicted:  Healthy  Defect
-            Healthy:      850      45
-            Defect:        32     423
-            """)
-            
-            st.markdown("**Per-Class Metrics:**")
-            col1, col2 = st.columns(2)
-            with col1:
-                st.write("**Healthy Rails:**")
-                st.write("- Precision: 96.4%")
-                st.write("- Recall: 95.0%")
-            with col2:
-                st.write("**Defective Rails:**")
-                st.write("- Precision: 90.4%")
-                st.write("- Recall: 93.0%")
-        
-        # Save model
-        if st.button("Save Model"):
-            st.success("Model saved to models/trained/classifier_model.pkl")
-    
-    else:
-        st.info("Configure dataset and model, then click 'Start Training'")
+        bar = st.progress(0.0, text="Starting")
+        try:
+            bundle = train_from_folders(healthy_dir, defect_dir, MODEL_TYPES[model_type], test_split, copies,
+                                        lambda step, share: bar.progress(share, text=step))
+        except DatasetError as error:
+            bar.empty()
+            st.session_state.pop("trained", None)
+            theme.message("Can't train on these recordings", str(error), "puzzled", "note")
+            return
+        bar.empty()
+        st.session_state["trained"] = bundle
+
+    bundle = st.session_state.get("trained")
+    if not bundle:
+        st.info("Choose your folders and click 'Start Training'. A hundred recordings take about a minute.")
+        return
+
+    st.markdown("---")
+    st.subheader("Results on recordings kept for testing")
+    show_report(bundle["report"])
+    if bundle["report"].get("unreadable"):
+        st.warning("Skipped, unreadable or under one second: " + ", ".join(bundle["report"]["unreadable"]))
+    if bundle["report"].get("repeats"):
+        st.info(f"Ignored {bundle['report']['repeats']} repeated recordings.")
+    if st.button("Save Model and use it"):
+        CUSTOM_MODEL.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(bundle, CUSTOM_MODEL, compress=("xz", 3))
+        st.success(f"Saved to {CUSTOM_MODEL.relative_to(CUSTOM_MODEL.parents[2])}. It is now in use.")

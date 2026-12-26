@@ -6,9 +6,7 @@ import { SIGNS } from './signs.js';
 const LIMIT = 50 * 1024 * 1024;
 const TYPES = /\.(wav|mp3|flac|ogg)$/i;
 const pct = (v) => `${Math.round(v * 100)}%`;
-const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const noEmoji = (s) => s.replace(/^[^\p{L}]+/u, '');
 
 export function initAnalyzer() {
   const panel = $('#result'), body = $('#result-body'), input = $('#file'), drop = $('#drop');
@@ -47,7 +45,7 @@ export function initAnalyzer() {
   function takeFile(file) {
     if (!file) return;
     if (!TYPES.test(file.name)) return wait('puzzled', 'Not a format Tapper knows', 'Use a WAV, MP3, FLAC or OGG file.');
-    if (file.size > LIMIT) return wait('puzzled', 'That file is too large', 'Keep it under 50 MB. Two to ten seconds of audio is plenty.');
+    if (file.size > LIMIT) return wait('puzzled', 'That file is too large', 'Keep it under 50 MB. Three to ten seconds of audio is plenty.');
     const form = new FormData();
     form.append('file', file);
     run(form, file, file.name);
@@ -62,7 +60,7 @@ export function initAnalyzer() {
   $$('[data-sample]').forEach((b) => b.addEventListener('click', () => {
     const form = new FormData();
     form.append('sample', b.dataset.sample);
-    run(form, `/samples/${b.dataset.sample}`, b.dataset.sample);
+    run(form, `/samples/${b.dataset.sample}`, 'the sample');
   }));
 
   function closePlayer() {
@@ -73,29 +71,25 @@ export function initAnalyzer() {
   }
 
   function show(d, source) {
-    const r = d.named, s = d.sound_only;
-    const clash = r.is_crack !== s.is_crack;
-    const hinted = d.name_hint !== 'unknown';
-    const base = { crack: 85, normal: 15 }[d.name_hint];
-    const title = r.is_crack ? (r.defect_type === 'General Defect' ? 'Likely defect' : `Likely ${r.defect_type.toLowerCase()}`) : 'No defect reported';
-    const hint = d.name_hint === 'crack' ? 'damage' : 'a healthy rail';
-    const read = s.is_crack ? `a likely defect, at ${pct(s.probability)}` : `no defect, at ${pct(s.probability)}`;
-    const alone = `On sound alone it reads as ${read}.`;
+    const unsure = d.verdict === 'unsure', bad = d.verdict === 'defect';
+    const title = unsure ? 'No verdict' : bad ? `Likely ${d.defect_type.toLowerCase()}` : 'No defect found';
+    const shares = Object.entries(d.class_scores).sort((x, y) => y[1] - x[1]);
+    const outside = d.signs.filter((x) => x.outside).length;
+    const button = $(`[data-sample="${d.file}"] b`);
 
     body.innerHTML = `
       <div class="verdict">
-        <div><p class="verdict-file">${esc(d.file)}</p>
+        <div><p class="verdict-file">${esc(button ? button.textContent : d.file)}</p>
           <h3>${title}</h3>
-          <p><span class="pill ${r.is_crack ? 'stop' : clash ? '' : 'go'}">${pct(r.confidence)} confidence</span>
-          ${r.is_crack ? `<span class="pill stop">${sentence(r.severity)} severity</span>` : ''}</p>
+          <p>${unsure ? '<span class="pill">Unfamiliar recording</span>' : `<span class="pill ${bad ? 'stop' : 'go'}">Defect score ${pct(d.defect_score)}</span>`}</p>
         </div>
         <div class="verdict-tapper"></div>
-        <p class="rec">${esc(noEmoji(r.recommendation))}</p>
+        <p class="rec">${esc(d.recommendation)}</p>
       </div>
-      ${hinted ? `<div class="conflict"><strong>${clash ? 'The file name decided this, not the sound' : 'The file name raised this score'}</strong>
-        The detector took “${esc(d.file)}” as a hint of ${hint}. ${alone}</div>` : ''}
       <div class="wave-box">
+        ${unsure ? '' : `<p class="heat-label">Where it heard damage</p>`}
         <canvas role="img" aria-label="Waveform of the filtered recording"></canvas>
+        ${unsure ? '' : `<div class="heat" role="img" aria-label="${d.timeline.map((x) => `${x.start.toFixed(1)} seconds: ${pct(x.score)}`).join(', ')}">${heat(d)}</div>`}
         <div class="wave-bar">
           <button type="button" class="chip play">Play</button>
           <button type="button" class="chip tab" data-view="wave" aria-pressed="true">Waveform</button>
@@ -104,18 +98,20 @@ export function initAnalyzer() {
         </div>
       </div>
       <div class="why">
-        <h4>How the sound scored</h4>
-        <p>${d.signs.filter((x) => x.tripped).length} of 6 limits crossed. On sound alone the score starts at 10% and each one adds points, for a total of ${pct(s.probability)}.${hinted ? ` The file name then moved the starting point to ${base}%, which gave the result above.` : ''}</p>
-        <ul>${d.signs.map((x, i) => `<li class="${x.tripped ? 'hit' : ''}"><span>${SIGNS[i].name}</span>
-          <span class="num">${SIGNS[i].show(x.value)}, limit ${SIGNS[i].show(x.limit).replace(' impacts', '')}</span>
-          <span class="add">${x.tripped ? `+${Math.round(x.weight * 100)}` : '0'}</span></li>`).join('')}</ul>
+        ${unsure ? '' : `<h4>What it sounds most like</h4>
+        <div class="shares">${shares.map(([name, v], i) => `<div class="${i ? '' : 'top'}"><span>${esc(name)}</span><i style="--v:${pct(v)}"></i><span>${pct(v)}</span></div>`).join('')}</div>`}
+        <h4>Six of its measurements</h4>
+        <p>${outside ? `${outside} of 6 above the usual range for healthy rail.` : 'All within the usual range for healthy rail.'} The model weighs these with many others.</p>
+        <ul>${d.signs.map((x, i) => `<li class="${x.outside ? 'hit' : ''}"><span>${SIGNS[i].name}</span>
+          <span class="num">${SIGNS[i].show(x.value)}</span><span class="add">${x.outside ? 'High' : 'Usual'}</span></li>`).join('')}</ul>
         <details><summary>All measurements</summary><dl class="facts">${facts(d)}</dl></details>
+        <p style="margin:18px 0 0">This model was trained on ${esc(d.trained_on)}.</p>
       </div>`;
 
     panel.dataset.state = 'done';
     panel.setAttribute('aria-busy', 'false');
-    $('#wait-title').textContent = `${title}, ${pct(r.confidence)} confidence. ${clash ? alone : ''}`;
-    mountTapper($('.verdict-tapper', body), clash ? 'puzzled' : r.is_crack ? 'alarm' : 'happy');
+    $('#wait-title').textContent = `${title}. ${d.recommendation}`;
+    mountTapper($('.verdict-tapper', body), unsure ? 'puzzled' : bad ? 'alarm' : 'happy');
     drawBox(d, source);
     body.focus({ preventScroll: true });
     if (!calm) {
@@ -125,18 +121,27 @@ export function initAnalyzer() {
     ScrollTrigger.refresh();
   }
 
+  /** Average of the overlapping 3 s windows, in 40 steps along the recording. */
+  function heat(d) {
+    return Array.from({ length: 40 }, (_, i) => {
+      const at = (i + .5) / 40 * d.duration;
+      const over = d.timeline.filter((x) => at >= x.start && at <= x.end);
+      const v = over.reduce((sum, x) => sum + x.score, 0) / (over.length || 1);
+      return `<span style="--v:${v.toFixed(2)}"></span>`;
+    }).join('');
+  }
+
   function facts(d) {
     const f = d.features;
     return Object.entries({
-      'Sample rate': `${d.sample_rate.toLocaleString('en')} Hz`, Samples: d.samples.toLocaleString('en'), 'RMS level': d.rms.toFixed(3),
+      'Sample rate': `${d.sample_rate.toLocaleString('en')} Hz`, Samples: d.samples.toLocaleString('en'),
       'Spectral centroid': `${Math.round(f.spectral_centroid_mean).toLocaleString('en')} Hz`,
       'Centroid spread': `${Math.round(f.spectral_centroid_std)} Hz`,
       'Spectral rolloff': `${Math.round(f.spectral_rolloff_mean).toLocaleString('en')} Hz`,
       'Spectral bandwidth': `${Math.round(f.spectral_bandwidth_mean).toLocaleString('en')} Hz`,
       'Zero crossing rate': f.zero_crossing_rate_mean.toFixed(3), 'Crossing spread': f.zero_crossing_rate_std.toFixed(3),
       'RMS energy': f.rms_energy_mean.toFixed(3), 'Energy variance': f.rms_energy_std.toFixed(3),
-      'High-frequency energy': f.high_freq_energy.toFixed(4), 'Onset irregularity': f.onset_strength_std.toFixed(3), 'Impact events': f.num_peaks,
-      ...d.details,
+      'High-frequency energy': f.high_freq_energy.toFixed(3), 'Onset irregularity': f.onset_strength_std.toFixed(3), 'Impacts per second': f.num_peaks.toFixed(1),
     }).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
   }
 

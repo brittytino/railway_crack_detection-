@@ -1,49 +1,34 @@
 """
-Analytics page - View model performance
+Analytics page - Measured performance of the model in use
 """
 
 import streamlit as st
 
+from src.detection.detector import CUSTOM_MODEL, active_model, load_model
 from ui import theme
+from ui.components.report import show_metrics, show_report
 
 
 def render():
-    theme.page_header("Analytics", "How a trained model performs, once one is connected.")
-    theme.message("Example figures", "These numbers are placeholders. They do not come from a trained model.", "puzzled", "note")
-    
-    # Model selection
-    model_name = st.selectbox(
-        "Select Model",
-        ["Ensemble Model (Latest)", "Random Forest v1.2", "XGBoost v1.1", "SVM v1.0"]
-    )
-    
-    # Metrics overview
-    st.subheader("Overall Performance")
-    
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Accuracy", "94.5%")
-    col2.metric("Precision", "92.8%")
-    col3.metric("Recall", "93.6%")
-    col4.metric("ROC-AUC", "0.96")
-    
-    # Charts
-    st.markdown("---")
-    
-    tab1, tab2, tab3 = st.tabs(["Confusion Matrix", "Feature Importance", "ROC Curve"])
-    
-    with tab1:
-        st.markdown("**Confusion Matrix**")
-        st.info("Load a trained model to view confusion matrix")
-    
-    with tab2:
-        st.markdown("**Top 10 Features**")
-        st.info("Load a trained model to view feature importance")
-    
-    with tab3:
-        st.markdown("**ROC Curve**")
-        st.info("Load a trained model to view ROC curve")
-    
-    # Detection history
+    theme.page_header("Analytics", "How the model in use did on recordings it had never heard.")
+    report = load_model()["report"]
+
+    if active_model() == CUSTOM_MODEL:
+        theme.message("Your own model", f"Trained {report['trained']} on {report['training_recordings']} recordings.", "happy", "go")
+    else:
+        theme.message("Measured on simulated trains",
+                      "The bundled model has not been tested on real track. Expect different results there "
+                      "until you train it on your own recordings.", "puzzled", "note")
+
+    st.subheader("Held-out recordings")
+    show_report(report)
+
+    if "harsh" in report:
+        st.markdown("---")
+        st.subheader("Harder conditions than it trained on")
+        st.markdown("Fainter defects, louder surroundings, other speeds and stranger microphones.")
+        show_metrics(report["harsh"])
+
     st.markdown("---")
     st.subheader("Detection History")
     theme.message("No history yet", "Detections are not stored yet, so there is nothing to list.", "sleep")

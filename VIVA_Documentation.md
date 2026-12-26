@@ -33,7 +33,7 @@ Our system does the exact same thing for trains:
 4.  **AI Analysis (The Brain):**
     - The numbers are sent to our **Ensemble Model** (a team of 3 different AI brains).
     - They vote: "Is this Healthy?" or "Is this Defective?"
-    - It also checks for "Keywords" in the filename as a helper.
+    - If the recording is unlike anything it was trained on, it gives no verdict.
 
 5.  **Output (The Result):**
     - The system tells you: **"Healthy"** ✅ or **"Defect Detected"** 🚨.
@@ -66,7 +66,7 @@ Here are the most likely questions an examiner will ask, with simple, confident 
 > **Answer:** "Cameras have limitations. They struggle in bad weather (rain/fog), darkness, or if the track is covered in dirt. **Acoustic Emissions** (sound) can propagate through the rail material, allowing us to detect internal stress and surface cracks that might not be visible yet."
 
 ### 3. "What is 'GenAI Augmentation' and why did you use it?"
-> **Answer:** "One big problem in this field is that **real accident data is rare**—most tracks are healthy. This creates an 'imbalanced dataset.' I used Generative AI to synthetically create realistic 'defect' audio samples. This taught my model what a crack sounds like without waiting for a real train to crash."
+> **Answer:** "One big problem in this field is that **real accident data is rare**—most tracks are healthy. So I wrote a simulator that creates train pass-by recordings with and without defects, and trained the model on those. It is a physics-based simulation, not a generative AI model. The repository also has an untrained diffusion prototype, which the detector does not use."
 
 ### 4. "How does your model actually 'learn'?"
 > **Answer:** "We don't feed it raw audio. We extract **Features**. For example, we use **MFCCs** (Mel-Frequency Cepstral Coefficients) which represent the 'texture' or 'timbre' of the sound. A healthy rail hums smoothly; a cracked rail produces sharp, high-frequency transients. The model learns to distinguish these mathematical patterns."
@@ -80,7 +80,7 @@ Here are the most likely questions an examiner will ask, with simple, confident 
 > The system takes a 'vote' from all three to give the final decision, making it much more reliable."
 
 ### 6. "What is the accuracy of your system?"
-> **Answer:** "On our testing dataset, we achieved approximately **90-95% accuracy**. We also monitor Precision and Recall to ensure we don't miss dangerous cracks (False Negatives)."
+> **Answer:** "@@VIVA@@"
 
 ### 7. "Can this run in real-time?"
 > **Answer:** "Yes. The feature extraction is computationally efficient. A 3-second audio clip is processed in milliseconds, making it suitable for live monitoring."

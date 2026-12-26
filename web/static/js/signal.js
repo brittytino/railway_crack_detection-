@@ -27,14 +27,15 @@ export function initSignal(data) {
     const g = Math.floor(i / per), j = i % per, sign = data.signs[g];
     if (k === 2) {
       const gw = w / 6, bw = gw * .62;
-      const v = clamp(sign.value / sign.limit / 2.4, .06, 1) * tall;
-      return [g * gw + gw * .19 + (j / per) * bw, base - v, bw / per + .6, v, sign.tripped ? RED : GREEN];
+      const v = clamp(sign.value / sign.high / 2.4, .06, 1) * tall;
+      return [g * gw + gw * .19 + (j / per) * bw, base - v, bw / per + .6, v, sign.outside ? RED : GREEN];
     }
     const u = (i + .5) / n, on = u <= data.probability;
     const v = h * .2;
     return [i * slot, h * .56 - v / 2, slot * .62, v, on ? (u < .5 ? YELLOW : RED) : DIM];
   }
 
+  $('#signal-verdict').textContent = `Three classifiers weigh every measurement and vote. Here the defect score is ${Math.round(data.probability * 100)}%.`;
   const view = fitCanvas($('#signal-canvas'), draw);
   function draw(v = view) {
     if (!v?.w) return;
@@ -74,7 +75,7 @@ export function initSignal(data) {
       const y = base - h * .66 / 2.4;
       c.setLineDash([7, 7]); c.strokeStyle = '#fff'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); c.setLineDash([]);
-      text('Limit', 0, y - 10, '#fff', 'left');
+      text('Top of the usual range', 0, y - 10, '#fff', 'left');
       data.signs.forEach((sign, g) => {
         const words = small ? [SIGNS[g].short] : SIGNS[g].name.split(' ');
         c.font = `600 ${small ? 13 : 15}px Archivo, sans-serif`;
@@ -100,7 +101,7 @@ export function initSignal(data) {
     if (active !== shown) {
       shown = active;
       steps.forEach((li, i) => li.classList.toggle('on', i === active));
-      tapper.mood = ['listen', 'idle', 'puzzled', 'alarm'][active];
+      tapper.mood = ['listen', 'idle', 'puzzled', data.probability >= .5 ? 'alarm' : 'happy'][active];
     }
     draw();
   }

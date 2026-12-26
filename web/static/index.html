@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Railway Crack Detection: put an ear to the rail</title>
-<meta name="description" content="Upload a recording of a passing train. Railway Crack Detection measures how it sounds, checks it against six signs of a damaged rail and shows how it reached its score.">
+<meta name="description" content="Upload a recording of a passing train. Railway Crack Detection measures how it sounds, compares it with thousands of simulated passes and shows what it heard.">
 <link rel="canonical" href="{{ORIGIN}}/">
 <meta name="theme-color" content="#DCE8EF">
 <meta property="og:type" content="website">
@@ -50,7 +50,7 @@
   <div class="wrap hero-copy">
     <h1 id="hero-title"><span class="sr">Put an ear to the rail.</span><span class="ring-type" aria-hidden="true"><span class="line">Put an ear</span><span class="line">to the rail.</span></span></h1>
     <div class="hero-side">
-      <p class="lede">Upload a recording of a passing train. The detector measures how it sounds, checks it against six signs of a damaged rail, and shows you how it reached its score.</p>
+      <p class="lede">Upload a recording of a passing train. A trained model listens for cracks, ripples and bad welds, shows you where it heard them, and says when it can’t judge.</p>
       <div class="actions">
         <a class="btn" href="#try">Analyse a recording</a>
         <a class="btn quiet" href="#signal">See how it works</a>
@@ -82,13 +82,15 @@
           <input type="file" id="file" name="file" accept=".wav,.mp3,.flac,.ogg">
           <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 28v6M16 20v22M24 10v28M32 18v24M40 26v8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
           <strong>Choose or drop a recording</strong>
-          <span>WAV, MP3, FLAC or OGG, up to 50 MB. Two to ten seconds works best.</span>
+          <span>WAV, MP3, FLAC or OGG, up to 50 MB. Three to ten seconds works best.</span>
         </label>
         <fieldset class="samples">
           <legend>Or use one from the project</legend>
-          <button type="button" data-sample="train_sound.mp3"><b>train_sound.mp3</b><i>6 s</i></button>
-          <button type="button" data-sample="train_crack_audio.mp3"><b>train_crack_audio.mp3</b><i>14 s</i></button>
-          <button type="button" data-sample="train_normal_audio.mp3"><b>train_normal_audio.mp3</b><i>14 s</i></button>
+          <button type="button" data-sample="passby_a.ogg"><b>Simulated train, healthy rail</b><i>6 s</i></button>
+          <button type="button" data-sample="passby_b.ogg"><b>Simulated train, surface crack</b><i>6 s</i></button>
+          <button type="button" data-sample="passby_c.ogg"><b>Simulated train, corrugation</b><i>6 s</i></button>
+          <button type="button" data-sample="passby_d.ogg"><b>Simulated train, weld failure</b><i>6 s</i></button>
+          <button type="button" data-sample="train_sound.mp3"><b>Train sound, rail condition unknown</b><i>6 s</i></button>
         </fieldset>
       </form>
 
@@ -111,14 +113,14 @@
       <div class="signal-copy">
         <h2 id="signal-title">From sound to score</h2>
         <ol class="steps" id="steps">
-          <li class="on"><h3>Record</h3><p>A microphone beside the track, or on the train, picks up everything. This is six seconds of <em>train_sound.mp3</em>.</p></li>
+          <li class="on"><h3>Record</h3><p>A microphone beside the track, or on the train, picks up everything. This is six seconds of a simulated train on <em>cracked rail</em>.</p></li>
           <li><h3>Filter</h3><p>A band-pass filter keeps 300 to 8,000 Hz. Low engine rumble and high hiss drop away.</p></li>
-          <li><h3>Measure</h3><p>Eleven measurements describe what is left. Six of them have a limit that a healthy rail should stay under.</p></li>
-          <li><h3>Score</h3><p>Each limit crossed adds weight. Here three of six were crossed, and sound alone scores 53%.</p></li>
+          <li><h3>Measure</h3><p><span data-model="features">Dozens of</span> measurements describe what is left. These six are the easiest to picture, next to their usual range on healthy rail.</p></li>
+          <li><h3>Decide</h3><p id="signal-verdict">Three classifiers weigh every measurement and vote on what they hear.</p></li>
         </ol>
       </div>
       <div class="signal-view">
-        <canvas id="signal-canvas" role="img" aria-label="The recording’s bars rearrange from a waveform into a frequency spectrum, then six measurements, then a score of 53 percent"></canvas>
+        <canvas id="signal-canvas" role="img" aria-label="The recording’s bars rearrange from a waveform into a frequency spectrum, then six measurements, then a defect score"></canvas>
       </div>
     </div>
     <div class="signal-tapper" id="signal-tapper"></div>
@@ -129,7 +131,7 @@
   <div class="wrap">
     <div class="head" data-reveal>
       <h2 id="signs-title">Six signs it listens for</h2>
-      <p>Drag each reading past its limit to see what the detector is hearing.</p>
+      <p>Drag each reading past its usual range to see what changes. The model weighs these together with many more, so no single one decides.</p>
     </div>
     <div class="signs-grid" data-reveal>
       <div class="sign-list" role="tablist" aria-label="Signs" aria-orientation="vertical" id="sign-list"></div>
@@ -150,7 +152,7 @@
   <div class="wrap">
     <div class="head" data-reveal>
       <h2 id="faults-title">What damage sounds like</h2>
-      <p>Press a row to hear it. These are synthetic, built to the same recipe as the project’s sample generator.</p>
+      <p>Press a row to hear it. They come from the simulator the model learned from, with the damage turned up so you can hear it.</p>
     </div>
     <ul class="board" id="board"></ul>
   </div>
@@ -164,21 +166,25 @@
       <a class="btn" href="/workspace">Open workspace</a>
     </div>
     <div class="work-tabs" role="tablist" aria-label="Workspace pages" data-reveal>
-      <button role="tab" id="w-detect" aria-controls="work-panel" aria-selected="true" data-shot="detect" data-text="Waveform, spectrogram and MFCC plots for every upload, with all the measured values.">Detect</button>
-      <button role="tab" id="w-training" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="training" data-text="Choose folders, a classifier and a test split. The run is a preview for now and shows example figures.">Training</button>
-      <button role="tab" id="w-analytics" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="analytics" data-text="A place for confusion matrix, feature importance and ROC curve once a trained model is connected.">Analytics</button>
-      <button role="tab" id="w-settings" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="settings" data-text="Sample rate, FFT size, thresholds and classifier options in one form.">Settings</button>
+      <button role="tab" id="w-detect" aria-controls="work-panel" aria-selected="true" data-shot="detect" data-text="Verdict, timeline, waveform, spectrogram and MFCC plots for every upload.">Detect</button>
+      <button role="tab" id="w-training" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="training" data-text="Point it at your own labelled recordings, train, and see results on ones it never heard. Save the model and this site uses it too.">Training</button>
+      <button role="tab" id="w-analytics" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="analytics" data-text="Confusion matrix, feature importance and ROC curve for the model in use, all measured.">Analytics</button>
+      <button role="tab" id="w-settings" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="settings" data-text="A preview of sample rate, FFT size and threshold options. Not connected yet.">Settings</button>
     </div>
     <div class="work-panel" id="work-panel" role="tabpanel" aria-labelledby="w-detect" tabindex="0">
-      <p id="work-text">Waveform, spectrogram and MFCC plots for every upload, with all the measured values.</p>
+      <p id="work-text">Verdict, timeline, waveform, spectrogram and MFCC plots for every upload.</p>
       <div class="shot"><img id="work-shot" src="/static/img/shot-detect.webp" width="1280" height="800" loading="lazy" alt="The Detect page in the workspace"></div>
     </div>
-    <dl class="posts" id="posts">
-      <div><dt>Hz kept by the filter</dt><dd><span data-count="300">300</span>–<span data-count="8000">8,000</span></dd></div>
-      <div><dt>samples read every second</dt><dd data-count="22050">22,050</dd></div>
-      <div><dt>measurements per recording</dt><dd data-count="11">11</dd></div>
-      <div><dt>classifiers in the toolkit</dt><dd data-count="3">3</dd></div>
-    </dl>
+    <div class="posts-wrap">
+      <h3 id="posts-title">How it did on trains it had never heard</h3>
+      <dl class="posts" id="posts">
+        <div><dt>of defects caught</dt><dd data-count="caught">–</dd></div>
+        <div><dt>false alarms on healthy rail</dt><dd data-count="alarms">–</dd></div>
+        <div><dt>of defects caught in harsher conditions</dt><dd data-count="harsh">–</dd></div>
+        <div><dt>recordings it learned from</dt><dd data-count="learned">–</dd></div>
+      </dl>
+      <p id="posts-note"></p>
+    </div>
   </div>
 </section>
 
@@ -197,11 +203,12 @@
       <div class="q-tapper" id="q-tapper" data-tapper="puzzled"></div>
     </div>
     <div class="q-list">
-      <details open><summary>Can this clear a rail as safe?</summary><p>No. It is an educational and research project, and it has not been validated against inspected track. Use it to explore acoustic screening, never in place of an inspection.</p></details>
-      <details><summary>Why does the file name matter?</summary><p>The detector treats words such as “crack” or “normal” in the file name as a hint, and that hint can outweigh the sound. When the two disagree, the result above says so and shows the reading from sound alone.</p></details>
-      <details><summary>What does the score mean?</summary><p>On sound alone it starts at 10% and rises with each limit crossed. A hint in the file name changes that starting point. Anything above 50% is reported as a defect. It is a rule-based score, so read it as “how many warning signs”, and not as a measured chance of a crack.</p></details>
+      <details open><summary>Can this clear a rail as safe?</summary><p>No. It learned from simulated trains and has not been tested on inspected track. Use it to explore acoustic screening, never in place of an inspection.</p></details>
+      <details><summary>Why simulated trains?</summary><p>We found no public set of labelled rail-crack recordings. The simulator varies speed, axle spacing, background and microphone, and adds harmless knocks and squeals so the model has to tell them apart. Real track will differ, which is why the workspace lets you train on your own recordings.</p></details>
+      <details><summary>What does the score mean?</summary><p>It is how strongly the model leans towards a defect, scaled so that 50% is the point where it reports one. It is not the chance that your rail is cracked.</p></details>
+      <details><summary>Why did I get no verdict?</summary><p>Your recording sounded unlike everything the model was trained on, so any answer would be a guess. Training on recordings from your own microphone fixes this.</p></details>
       <details><summary>What happens to my recording?</summary><p>It is sent to the server running this site, analysed, and deleted straight away. It is not used for training.</p></details>
-      <details><summary>What should I record?</summary><p>A single train passing, two to ten seconds long, at 22,050 Hz or higher. WAV keeps the most detail. Stereo is mixed down to mono.</p></details>
+      <details><summary>What should I record?</summary><p>A single train passing, three to ten seconds long, at 22,050 Hz or higher. WAV keeps the most detail. Stereo is mixed down to mono.</p></details>
     </div>
   </div>
 </section>

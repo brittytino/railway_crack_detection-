@@ -82,15 +82,32 @@ Open the website at `http://localhost:8000`. The workspace runs at `http://local
 | Add testimonials | Put `{"quote", "name", "role"}` objects in `web/static/data/testimonials.json`; the section stays hidden while it is empty |
 | Change the mascot | Edit `web/static/js/tapper.js`, then `node web/tools/export-tapper.mjs` |
 | Refresh the scroll story data | `python3 -m web.tools.build_signal` |
-| Test | `python3 -m pytest tests/test_web.py` |
 
 Animation uses [GSAP](https://gsap.com) (`web/static/vendor`, its own no-charge licence). The typeface is Archivo (SIL OFL).
 
-### ⚠️ Known limits of the detector
+### 🎯 The detector
 
-- Words such as `crack` or `normal` in a file name can decide the verdict. The website and the Detect page say so when it happens.
-- `train_crack_audio.mp3` and `train_normal_audio.mp3` are the same recording under two names.
-- The Training and Analytics pages show example figures, not results from a trained model.
+`src/detection` holds a trained ensemble (Random Forest, XGBoost, SVM) that hears the audio only. File names never
+reach it. It scores each three-second window, averages them, and gives **no verdict** when a recording is unlike
+anything it was trained on.
+
+@@RESULTS@@
+
+**It has not been tested on real track.** No public set of labelled rail-crack recordings was found, so the bundled
+model learned from `src/simulation/passby.py`, which simulates trains with random speed, axles, background, microphone
+and harmless look-alikes such as joints, wheel flats and squeal. Real recordings will differ.
+
+**To train it on real track**, put recordings in `data/raw/healthy` and `data/raw/defective` (at least 10 of each class,
+ideally hundreds from different places and days) and use the Training page. Name the type in a sub-folder or at the
+start of the file name to train on defect types. The page keeps whole recordings aside for testing and refuses identical
+audio filed under two labels. `train_crack_audio.mp3` and `train_normal_audio.mp3` in `assets/` are such a pair, so
+neither can be trusted as a labelled example.
+
+| Task | Command |
+| --- | --- |
+| Rebuild the bundled model | `python3 -m src.detection.train_default` (about 15 minutes) |
+| Rebuild the website's recordings | `python3 -m web.tools.build_samples && python3 -m web.tools.build_signal` |
+| Test | `python3 -m pytest tests/test_detection.py tests/test_web.py` |
 
 ## 📁 Project Structure
 
@@ -167,8 +184,8 @@ python3 generate_sample_data.py
 ```
 
 This creates:
-- 10 healthy rail audio samples
-- 15 defective samples (cracks, corrugations, weld failures)
+- 60 healthy rail recordings
+- 60 defective recordings (cracks, corrugations, weld failures)
 
 ### Using Your Own Data
 Place audio files (WAV format preferred) in:

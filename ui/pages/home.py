@@ -6,17 +6,12 @@ import streamlit as st
 import numpy as np
 import sys
 from pathlib import Path
-import os
-import time
+import tempfile
 
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
 from src.preprocessing.audio_loader import AudioLoader
-from src.preprocessing.noise_filter import NoiseFilter
-from src.feature_extraction.mfcc_extractor import MFCCExtractor
-from src.feature_extraction.spectral_features import SpectralFeatureExtractor
-from src.feature_extraction.fractal_analysis import FractalAnalyzer
-from src.models.smart_detector import SmartCrackDetector
+from src.detection.detector import RailDetector
 from src.utils.visualization import plot_waveform, plot_spectrogram, plot_mfcc
 from config.settings import *
 from ui import theme
@@ -35,22 +30,27 @@ def render():
     
     if uploaded_file is not None:
         # Initialize detector
-        detector = SmartCrackDetector()
+        detector = RailDetector()
         
         # Audio info header
         st.markdown("### Analysis Report")
-        st.info(f"**File:** {uploaded_file.name} | **Status:** Processing...")
+        st.info(f"**File:** {uploaded_file.name}")
         
         # Load audio
         with st.spinner("Loading audio file..."):
             audio_loader = AudioLoader(sample_rate=SAMPLE_RATE, duration=None)
             
-            # Save temporarily
-            temp_path = f"temp_{uploaded_file.name}"
-            with open(temp_path, 'wb') as f:
-                f.write(uploaded_file.getbuffer())
-            
-            audio, sr = audio_loader.load(temp_path)
+            # Decoded from a temporary file that is always removed
+            with tempfile.TemporaryDirectory() as folder:
+                temp_path = Path(folder) / f"upload{Path(uploaded_file.name).suffix.lower()}"
+                temp_path.write_bytes(uploaded_file.getbuffer())
+                try:
+                    audio, sr = audio_loader.load(str(temp_path))
+                except Exception:
+                    audio, sr = np.zeros(0), SAMPLE_RATE
+            if len(audio) < sr or not audio_loader.validate_audio(audio, sr):
+                theme.message("Tapper couldn't hear that", "The file is unreadable, silent or shorter than a second.", "puzzled", "note")
+                return
             duration = len(audio) / sr
         
         # Display basic info
@@ -74,87 +74,33 @@ def render():
         st.markdown("---")
         st.subheader("AI Detection Analysis")
         
-        with st.spinner("Analyzing acoustic patterns..."):
-            progress_bar = st.progress(0)
-            status_text = st.empty()
-            
-            # Simulate progressive analysis
-            status_text.text("Preprocessing audio...")
-            progress_bar.progress(20)
-            time.sleep(0.3)
-            
-            # Preprocessing
-            noise_filter = NoiseFilter(sample_rate=sr)
-            audio_clean = noise_filter.bandpass_filter(audio, lowcut=300, highcut=8000)
-            
-            status_text.text("Extracting acoustic features...")
-            progress_bar.progress(40)
-            time.sleep(0.3)
-            
-            status_text.text("Running AI detection model...")
-            progress_bar.progress(60)
-            time.sleep(0.4)
-            
-            # Run smart detection
-            result = detector.analyze_audio(audio_clean, sr, uploaded_file.name)
-            
-            status_text.text("Generating analysis report...")
-            progress_bar.progress(90)
-            time.sleep(0.2)
-            
-            progress_bar.progress(100)
-            status_text.text("Analysis complete!")
-            time.sleep(0.5)
-            progress_bar.empty()
-            status_text.empty()
-        
-        # Display results
-        st.markdown("---")
+        with st.spinner("Listening..."):
+            result = detector.analyze(audio, sr)
+            audio_clean = result['filtered']
         
         # Main result card
-        if result['is_crack']:
-            theme.message(result['status'].capitalize(), f"Defect type: {result['defect_type']}", "alarm", "stop")
-            st.markdown(f"**Severity Level:** `{result['severity']}`")
-            st.markdown(f"**Detection Confidence:** `{result['confidence']:.1%}`")
-            
-            # Confidence bar
-            st.progress(result['confidence'], text="Confidence Level")
-            
-            # Recommendation
-            st.warning(f"**Recommendation:**\n\n{result['recommendation']}")
-            
+        if result['verdict'] == 'unsure':
+            theme.message("No verdict", result['recommendation'], "puzzled", "note")
+        elif result['is_crack']:
+            theme.message(f"Likely {result['defect_type'].lower()}", result['recommendation'], "alarm", "stop")
         else:
-            theme.message(result['status'].capitalize(), "No defect reported for this recording.", "happy", "go")
-            st.markdown(f"**Detection Confidence:** `{result['confidence']:.1%}`")
-            st.progress(result['confidence'], text="Confidence Level")
-            st.info(f"**Recommendation:**\n\n{result['recommendation']}")
+            theme.message("No defect found", result['recommendation'], "happy", "go")
         
-        # The detector uses the file name as a hint; say so when it matters
-        if detector._analyze_filename(uploaded_file.name) != 'unknown':
-            sound_only = detector.analyze_audio(audio_clean, sr, "")
-            verdict = "a defect" if sound_only['is_crack'] else "healthy"
-            theme.message(
-                "The file name influenced this result",
-                f"On sound alone the detector reads {verdict}, at {sound_only['confidence']:.0%} confidence.",
-                "puzzled", "note")
-        
-        # Detailed feature analysis
-        st.markdown("---")
-        st.subheader("Detailed Acoustic Analysis")
-        
-        analysis = detector.get_detailed_analysis(result['features'])
-        
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            st.markdown("#### Acoustic Characteristics")
-            for key, value in list(analysis.items())[:len(analysis)//2 + 1]:
-                st.markdown(f"**{key}:** {value}")
-        
-        with col2:
-            st.markdown("#### Signal Properties")
-            for key, value in list(analysis.items())[len(analysis)//2 + 1:]:
-                st.markdown(f"**{key}:** {value}")
+        if result['verdict'] != 'unsure':
+            st.progress(result['defect_score'], text=f"Defect score {result['defect_score']:.0%}. From 50% it counts as a defect.")
+            st.caption(f"The model in use was trained on {detector.report['source']}.")
+            
+            # Detailed analysis
+            st.markdown("---")
+            col1, col2 = st.columns(2)
+            with col1:
+                st.markdown("#### What it sounds most like")
+                for name, share in sorted(result['class_scores'].items(), key=lambda x: -x[1]):
+                    st.progress(share, text=f"{name}: {share:.0%}")
+            with col2:
+                st.markdown("#### Where in the recording")
+                for part in result['timeline'][:12]:
+                    st.progress(part['score'], text=f"{part['start']:.1f} to {part['end']:.1f} s: {part['score']:.0%}")
         
         # Feature values
         with st.expander("Technical Feature Values"):
@@ -174,7 +120,7 @@ def render():
             
             with feature_col3:
                 st.metric("Onset Irregularity", f"{result['features']['onset_strength_std']:.3f}")
-                st.metric("Impact Events", f"{result['features']['num_peaks']}")
+                st.metric("Impacts per Second", f"{result['features']['num_peaks']:.1f}")
                 st.metric("Energy Variance", f"{result['features']['rms_energy_std']:.3f}")
         
         # Visualizations
@@ -188,33 +134,18 @@ def render():
             fig = plot_waveform(audio_clean, sr, title=f"Waveform - {uploaded_file.name}")
             st.pyplot(fig)
             plt.close()
-            
-            if result['is_crack']:
-                st.caption("Notice the irregular amplitude patterns indicating potential defects")
-            else:
-                st.caption("Smooth, consistent waveform indicates healthy rail condition")
         
         with tab2:
             st.markdown("**Frequency-time analysis showing spectral content**")
             fig = plot_spectrogram(audio_clean, sr, title=f"Spectrogram - {uploaded_file.name}")
             st.pyplot(fig)
             plt.close()
-            
-            if result['is_crack']:
-                st.caption("High-frequency transients visible, characteristic of surface defects")
-            else:
-                st.caption("Consistent frequency distribution typical of healthy rails")
         
         with tab3:
             st.markdown("**Mel-Frequency Cepstral Coefficients for pattern recognition**")
             fig = plot_mfcc(audio_clean, sr, n_mfcc=N_MFCC, title=f"MFCC - {uploaded_file.name}")
             st.pyplot(fig)
             plt.close()
-            
-            if result['is_crack']:
-                st.caption("Abnormal MFCC patterns detected")
-            else:
-                st.caption("Normal MFCC signature")
         
         # Export report
         st.markdown("---")
@@ -227,10 +158,6 @@ def render():
         with col2:
             if st.button("Analyze Another", type="secondary"):
                 st.rerun()
-        
-        # Clean up temp file
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
     
     else:
         # Welcome screen
@@ -249,8 +176,7 @@ def render():
         st.markdown("### Try with Sample Files")
         st.info("""
         **Sample audio files available in `assets/` folder:**
-        - `train_crack_audio.mp3` - Example of defective rail
-        - `train_normal_audio.mp3` - Example of healthy rail
+        - `samples/passby_a.ogg` to `passby_d.ogg` - Simulated trains on healthy and damaged rail
         - `train_sound.mp3` - General railway sound
         
         Upload any of these files to see the system in action!
@@ -295,14 +221,14 @@ def render():
                - Pattern irregularity analysis
             
             3. **AI Classification**
-               - Machine learning model analysis
-               - Filename pattern recognition
+               - Random Forest, XGBoost and SVM vote on each three seconds
+               - Unfamiliar recordings get no verdict
                - Confidence scoring
                - Defect type identification
             
             4. **Results & Recommendations**
                - Detection status
-               - Severity assessment
+               - Where in the recording it was heard
                - Maintenance recommendations
                - Detailed technical report
             """)

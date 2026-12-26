@@ -29,6 +29,8 @@ class RailwayDefectClassifier:
             self.model = RandomForestClassifier(
                 n_estimators=kwargs.get('n_estimators', 100),
                 max_depth=kwargs.get('max_depth', 20),
+                min_samples_leaf=kwargs.get('min_samples_leaf', 1),
+                class_weight=kwargs.get('class_weight'),
                 random_state=kwargs.get('random_state', 42),
                 n_jobs=-1
             )
@@ -38,6 +40,7 @@ class RailwayDefectClassifier:
                 C=kwargs.get('C', 1.0),
                 gamma=kwargs.get('gamma', 'scale'),
                 probability=True,
+                class_weight=kwargs.get('class_weight'),
                 random_state=kwargs.get('random_state', 42)
             )
         elif model_type == 'xgboost':
@@ -46,7 +49,6 @@ class RailwayDefectClassifier:
                 learning_rate=kwargs.get('learning_rate', 0.1),
                 max_depth=kwargs.get('max_depth', 6),
                 random_state=kwargs.get('random_state', 42),
-                use_label_encoder=False,
                 eval_metric='logloss'
             )
         else:

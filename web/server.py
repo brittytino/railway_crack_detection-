@@ -32,14 +32,15 @@ STATIC = Path(__file__).resolve().parent / "static"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from web.analysis import UnreadableAudio, analyze  # noqa: E402
+from src.detection.detector import active_model  # noqa: E402
+from web.analysis import UnreadableAudio, analyze, model_summary  # noqa: E402
 
 logger = logging.getLogger("web")
 
 MAX_UPLOAD = 50 * 1024 * 1024
 EXTENSIONS = {".wav", ".mp3", ".flac", ".ogg"}  # same list as the Streamlit uploader
-SAMPLES = {name: ROOT / "assets" / name
-           for name in ("train_sound.mp3", "train_crack_audio.mp3", "train_normal_audio.mp3")}
+SAMPLES = {**{f"passby_{x}.ogg": ROOT / "assets" / "samples" / f"passby_{x}.ogg" for x in "abcd"},
+           "train_sound.mp3": ROOT / "assets" / "train_sound.mp3"}
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'")
 
@@ -116,7 +117,7 @@ class Analyze(Base):
         if sample is not None:
             if sample not in SAMPLES:
                 return self.fail(404, "There is no sample with that name.")
-            return self.finish(await loop.run_in_executor(executor, sample_result, sample))
+            return self.finish(await loop.run_in_executor(executor, sample_result, sample, active_model().stat().st_mtime))
 
         files = self.request.files.get("file")
         if not files:
@@ -134,7 +135,8 @@ class Analyze(Base):
 
 
 @functools.lru_cache(maxsize=len(SAMPLES))
-def sample_result(name: str) -> str:
+def sample_result(name: str, model_time: float) -> str:
+    """Cached until the model changes."""
     return json.dumps(analyze(SAMPLES[name], name))
 
 
@@ -144,6 +146,12 @@ def analyze_upload(body: bytes, filename: str, suffix: str) -> str:
         path = Path(folder) / f"upload{suffix}"
         path.write_bytes(body)
         return json.dumps(analyze(path, filename))
+
+
+class Model(Base):
+    def get(self):
+        self.set_header("Cache-Control", "no-cache")
+        self.finish(model_summary())
 
 
 class Workspace(Base):
@@ -181,8 +189,10 @@ def make_app(workspace_port: int = 8501) -> tornado.web.Application:
         (r"/robots\.txt", Robots),
         (r"/sitemap\.xml", Sitemap),
         (r"/api/analyze", Analyze),
+        (r"/api/model", Model),
         (r"/api/workspace", Workspace, {"port": workspace_port}),
-        (r"/samples/(train_(?:sound|crack_audio|normal_audio)\.mp3)", Static, {"path": str(ROOT / "assets")}),
+        (r"/samples/(passby_[abcd]\.ogg)", Static, {"path": str(ROOT / "assets" / "samples")}),
+        (r"/samples/(train_sound\.mp3)", Static, {"path": str(ROOT / "assets")}),
         (r"/static/(.*)", Static, {"path": str(STATIC)}),
     ], default_handler_class=NotFound, compress_response=True)
 
