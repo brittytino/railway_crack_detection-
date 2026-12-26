@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Railway Crack Detection: put an ear to the rail</title>
+<meta name="description" content="Upload a recording of a passing train. Railway Crack Detection measures how it sounds, checks it against six signs of a damaged rail and shows how it reached its score.">
+<link rel="canonical" href="{{ORIGIN}}/">
+<meta name="theme-color" content="#DCE8EF">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Put an ear to the rail">
+<meta property="og:description" content="Acoustic screening for railway track. Upload a recording and see how the score was reached.">
+<meta property="og:url" content="{{ORIGIN}}/">
+<meta property="og:image" content="{{ORIGIN}}/static/img/share.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tapper, a yellow rail-shaped mascot with headphones and a hammer, standing on a railway track">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/img/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/site.css">
+<script src="/static/vendor/gsap.min.js" defer></script>
+<script src="/static/vendor/ScrollTrigger.min.js" defer></script>
+<script src="/static/js/main.js" type="module"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Railway Crack Detection","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","url":"{{ORIGIN}}/","description":"Acoustic screening for railway track: band-pass filtering, spectral measurements and an explained score.","offers":{"@type":"Offer","price":"0"},"license":"https://opensource.org/license/mit"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar" id="top">
+  <a class="brand" href="#top" aria-label="Railway Crack Detection, back to top">
+    <img src="/static/img/mark.svg" width="38" height="38" alt="">
+    <span>Railway<br>Crack Detection</span>
+  </a>
+  <button class="menu" aria-expanded="false" aria-controls="nav"><span class="menu-lines" aria-hidden="true"></span><span class="menu-word">Menu</span></button>
+  <nav id="nav" aria-label="Main">
+    <a href="#try">Try it</a>
+    <a href="#signal">How it works</a>
+    <a href="#signs">Six signs</a>
+    <a href="#faults">Fault sounds</a>
+    <a href="#questions">Questions</a>
+    <a class="btn small" href="/workspace">Open workspace</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-copy">
+    <h1 id="hero-title"><span class="sr">Put an ear to the rail.</span><span class="ring-type" aria-hidden="true"><span class="line">Put an ear</span><span class="line">to the rail.</span></span></h1>
+    <div class="hero-side">
+      <p class="lede">Upload a recording of a passing train. The detector measures how it sounds, checks it against six signs of a damaged rail, and shows you how it reached its score.</p>
+      <div class="actions">
+        <a class="btn" href="#try">Analyse a recording</a>
+        <a class="btn quiet" href="#signal">See how it works</a>
+      </div>
+    </div>
+  </div>
+  <div class="track" id="track">
+    <div class="track-note" id="track-note" role="status">
+      <span id="track-text">Tap the rail. One spot doesn’t ring.</span>
+    </div>
+    <div class="track-tapper" id="hero-tapper" data-tapper="idle"></div>
+    <canvas id="rail" aria-hidden="true"></canvas>
+    <div class="track-tools">
+      <button class="chip" id="tap-next" type="button">Tap along the rail</button>
+      <button class="chip" id="mute" type="button" aria-pressed="false">Sound on</button>
+    </div>
+  </div>
+</section>
+
+<section class="try" id="try" aria-labelledby="try-title">
+  <div class="wrap">
+    <div class="head" data-reveal>
+      <h2 id="try-title">Give Tapper something to listen to</h2>
+      <p>This runs the project’s own detector on the server. Recordings are deleted as soon as they have been analysed.</p>
+    </div>
+    <div class="bench">
+      <form class="feed" id="feed" data-reveal>
+        <label class="drop" id="drop">
+          <input type="file" id="file" name="file" accept=".wav,.mp3,.flac,.ogg">
+          <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 28v6M16 20v22M24 10v28M32 18v24M40 26v8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+          <strong>Choose or drop a recording</strong>
+          <span>WAV, MP3, FLAC or OGG, up to 50 MB. Two to ten seconds works best.</span>
+        </label>
+        <fieldset class="samples">
+          <legend>Or use one from the project</legend>
+          <button type="button" data-sample="train_sound.mp3"><b>train_sound.mp3</b><i>6 s</i></button>
+          <button type="button" data-sample="train_crack_audio.mp3"><b>train_crack_audio.mp3</b><i>14 s</i></button>
+          <button type="button" data-sample="train_normal_audio.mp3"><b>train_normal_audio.mp3</b><i>14 s</i></button>
+        </fieldset>
+      </form>
+
+      <div class="result" id="result" data-state="empty" data-reveal>
+        <div class="result-wait">
+          <div class="wait-tapper" id="wait-tapper"></div>
+          <p class="wait-title" id="wait-title" role="status">Ready when you are</p>
+          <p class="wait-text" id="wait-text">Pick a recording and the reading appears here.</p>
+          <div class="wait-bar" id="wait-bar" hidden><span></span></div>
+        </div>
+        <div class="result-body" id="result-body" role="region" tabindex="-1" aria-label="Analysis result"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="signal" id="signal" aria-labelledby="signal-title">
+  <div class="signal-stage">
+    <div class="wrap signal-grid">
+      <div class="signal-copy">
+        <h2 id="signal-title">From sound to score</h2>
+        <ol class="steps" id="steps">
+          <li class="on"><h3>Record</h3><p>A microphone beside the track, or on the train, picks up everything. This is six seconds of <em>train_sound.mp3</em>.</p></li>
+          <li><h3>Filter</h3><p>A band-pass filter keeps 300 to 8,000 Hz. Low engine rumble and high hiss drop away.</p></li>
+          <li><h3>Measure</h3><p>Eleven measurements describe what is left. Six of them have a limit that a healthy rail should stay under.</p></li>
+          <li><h3>Score</h3><p>Each limit crossed adds weight. Here three of six were crossed, and sound alone scores 53%.</p></li>
+        </ol>
+      </div>
+      <div class="signal-view">
+        <canvas id="signal-canvas" role="img" aria-label="The recording’s bars rearrange from a waveform into a frequency spectrum, then six measurements, then a score of 53 percent"></canvas>
+      </div>
+    </div>
+    <div class="signal-tapper" id="signal-tapper"></div>
+  </div>
+</section>
+
+<section class="signs" id="signs" aria-labelledby="signs-title">
+  <div class="wrap">
+    <div class="head" data-reveal>
+      <h2 id="signs-title">Six signs it listens for</h2>
+      <p>Drag each reading past its limit to see what the detector is hearing.</p>
+    </div>
+    <div class="signs-grid" data-reveal>
+      <div class="sign-list" role="tablist" aria-label="Signs" aria-orientation="vertical" id="sign-list"></div>
+      <div class="sign-view" role="tabpanel" id="sign-view" tabindex="0">
+        <div class="sign-top"><p id="sign-text"></p><span class="lamp" id="sign-lamp"></span></div>
+        <canvas id="sign-canvas" aria-hidden="true"></canvas>
+        <div class="gauge">
+          <div class="gauge-marks" id="gauge-marks" aria-hidden="true"></div>
+          <input type="range" id="sign-range" min="0" max="1000" step="1">
+          <div class="gauge-read"><output id="sign-value" for="sign-range"></output><span id="sign-limit"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="faults" id="faults" aria-labelledby="faults-title">
+  <div class="wrap">
+    <div class="head" data-reveal>
+      <h2 id="faults-title">What damage sounds like</h2>
+      <p>Press a row to hear it. These are synthetic, built to the same recipe as the project’s sample generator.</p>
+    </div>
+    <ul class="board" id="board"></ul>
+  </div>
+</section>
+
+<section class="work" id="workspace" aria-labelledby="work-title">
+  <div class="wrap">
+    <div class="work-head" data-reveal>
+      <h2 id="work-title">Go deeper in the workspace</h2>
+      <p>The full Streamlit app is one click away, with every page it always had.</p>
+      <a class="btn" href="/workspace">Open workspace</a>
+    </div>
+    <div class="work-tabs" role="tablist" aria-label="Workspace pages" data-reveal>
+      <button role="tab" id="w-detect" aria-controls="work-panel" aria-selected="true" data-shot="detect" data-text="Waveform, spectrogram and MFCC plots for every upload, with all the measured values.">Detect</button>
+      <button role="tab" id="w-training" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="training" data-text="Choose folders, a classifier and a test split. The run is a preview for now and shows example figures.">Training</button>
+      <button role="tab" id="w-analytics" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="analytics" data-text="A place for confusion matrix, feature importance and ROC curve once a trained model is connected.">Analytics</button>
+      <button role="tab" id="w-settings" aria-controls="work-panel" aria-selected="false" tabindex="-1" data-shot="settings" data-text="Sample rate, FFT size, thresholds and classifier options in one form.">Settings</button>
+    </div>
+    <div class="work-panel" id="work-panel" role="tabpanel" aria-labelledby="w-detect" tabindex="0">
+      <p id="work-text">Waveform, spectrogram and MFCC plots for every upload, with all the measured values.</p>
+      <div class="shot"><img id="work-shot" src="/static/img/shot-detect.webp" width="1280" height="800" loading="lazy" alt="The Detect page in the workspace"></div>
+    </div>
+    <dl class="posts" id="posts">
+      <div><dt>Hz kept by the filter</dt><dd><span data-count="300">300</span>–<span data-count="8000">8,000</span></dd></div>
+      <div><dt>samples read every second</dt><dd data-count="22050">22,050</dd></div>
+      <div><dt>measurements per recording</dt><dd data-count="11">11</dd></div>
+      <div><dt>classifiers in the toolkit</dt><dd data-count="3">3</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- Real quotes only. Add them to /static/data/testimonials.json and this section appears. -->
+<section class="quotes" id="quotes" aria-labelledby="quotes-title" hidden>
+  <div class="wrap">
+    <h2 id="quotes-title">From people who use it</h2>
+    <div class="quote-row" id="quote-row"></div>
+  </div>
+</section>
+
+<section class="questions" id="questions" aria-labelledby="q-title">
+  <div class="wrap q-grid">
+    <div class="q-side">
+      <h2 id="q-title">Before you rely on it</h2>
+      <div class="q-tapper" id="q-tapper" data-tapper="puzzled"></div>
+    </div>
+    <div class="q-list">
+      <details open><summary>Can this clear a rail as safe?</summary><p>No. It is an educational and research project, and it has not been validated against inspected track. Use it to explore acoustic screening, never in place of an inspection.</p></details>
+      <details><summary>Why does the file name matter?</summary><p>The detector treats words such as “crack” or “normal” in the file name as a hint, and that hint can outweigh the sound. When the two disagree, the result above says so and shows the reading from sound alone.</p></details>
+      <details><summary>What does the score mean?</summary><p>On sound alone it starts at 10% and rises with each limit crossed. A hint in the file name changes that starting point. Anything above 50% is reported as a defect. It is a rule-based score, so read it as “how many warning signs”, and not as a measured chance of a crack.</p></details>
+      <details><summary>What happens to my recording?</summary><p>It is sent to the server running this site, analysed, and deleted straight away. It is not used for training.</p></details>
+      <details><summary>What should I record?</summary><p>A single train passing, two to ten seconds long, at 22,050 Hz or higher. WAV keeps the most detail. Stereo is mixed down to mono.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="last" id="last" aria-labelledby="last-title">
+  <div class="wrap">
+    <h2 id="last-title">Got a recording? Let’s hear it.</h2>
+    <a class="btn" href="#try">Analyse a recording</a>
+  </div>
+  <div class="last-track" aria-hidden="true">
+    <div class="train" id="train"></div>
+    <div class="last-tapper" id="last-tapper"></div>
+    <div class="last-rail"></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <img src="/static/img/mark.svg" width="44" height="44" alt="">
+      <p>Railway Crack Detection is an open-source project for listening to railway track.</p>
+    </div>
+    <nav aria-label="Product"><h2>Product</h2><a href="#try">Try it</a><a href="#signal">How it works</a><a href="#signs">Six signs</a><a href="#faults">Fault sounds</a></nav>
+    <nav aria-label="Project"><h2>Project</h2><a href="/workspace">Workspace</a><a href="https://github.com/brittytino/railway-crack-detection-acoustic-ml">Source on GitHub</a><a href="https://github.com/brittytino/railway-crack-detection-acoustic-ml/issues">Report an issue</a><a href="https://github.com/brittytino/railway-crack-detection-acoustic-ml/blob/main/LICENSE">MIT licence</a></nav>
+    <p class="foot-note">Tapper is named after the wheel-tappers, railway workers who struck each wheel with a long hammer and listened. A clear ring meant sound metal. A dull note meant a crack.</p>
+  </div>
+</footer>
+</body>
+</html>

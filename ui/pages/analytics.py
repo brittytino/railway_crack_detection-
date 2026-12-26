@@ -4,10 +4,12 @@ Analytics page - View model performance
 
 import streamlit as st
 
+from ui import theme
+
 
 def render():
-    st.title("📊 Performance Analytics")
-    st.markdown("Comprehensive model performance analysis")
+    theme.page_header("Analytics", "How a trained model performs, once one is connected.")
+    theme.message("Example figures", "These numbers are placeholders. They do not come from a trained model.", "puzzled", "note")
     
     # Model selection
     model_name = st.selectbox(
@@ -16,7 +18,7 @@ def render():
     )
     
     # Metrics overview
-    st.subheader("📈 Overall Performance")
+    st.subheader("Overall Performance")
     
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Accuracy", "94.5%")
@@ -43,5 +45,5 @@ def render():
     
     # Detection history
     st.markdown("---")
-    st.subheader("📋 Detection History")
-    st.info("No detection history available. Analyze audio files to build history.")
+    st.subheader("Detection History")
+    theme.message("No history yet", "Detections are not stored yet, so there is nothing to list.", "sleep")

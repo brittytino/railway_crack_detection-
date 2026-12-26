@@ -54,7 +54,10 @@ python3 generate_sample_data.py
 # Activate virtual environment
 source venv/bin/activate
 
-# Launch Streamlit app
+# Launch the website (:8000) and the Streamlit workspace (:8501)
+python3 -m web.server
+
+# OR launch the Streamlit workspace alone
 streamlit run app.py
 
 # OR Launch Jupyter notebooks
@@ -64,7 +67,30 @@ jupyter notebook notebooks/
 python3 generate_sample_data.py
 ```
 
-The application will open in your browser at `http://localhost:8501`
+Open the website at `http://localhost:8000`. The workspace runs at `http://localhost:8501`.
+
+### 🌐 The website
+
+`web/` holds the public site. `web/server.py` runs on Tornado, which Streamlit already installs, and
+`POST /api/analyze` calls the same pipeline as the Detect page. There is no front-end build step.
+
+| Task | How |
+| --- | --- |
+| Accept other machines | `python3 -m web.server --host 0.0.0.0` |
+| Set the public address for SEO tags | `PUBLIC_URL=https://example.com` |
+| Point to a workspace hosted elsewhere | `WORKSPACE_URL=https://...` |
+| Add testimonials | Put `{"quote", "name", "role"}` objects in `web/static/data/testimonials.json`; the section stays hidden while it is empty |
+| Change the mascot | Edit `web/static/js/tapper.js`, then `node web/tools/export-tapper.mjs` |
+| Refresh the scroll story data | `python3 -m web.tools.build_signal` |
+| Test | `python3 -m pytest tests/test_web.py` |
+
+Animation uses [GSAP](https://gsap.com) (`web/static/vendor`, its own no-charge licence). The typeface is Archivo (SIL OFL).
+
+### ⚠️ Known limits of the detector
+
+- Words such as `crack` or `normal` in a file name can decide the verdict. The website and the Detect page say so when it happens.
+- `train_crack_audio.mp3` and `train_normal_audio.mp3` are the same recording under two names.
+- The Training and Analytics pages show example figures, not results from a trained model.
 
 ## 📁 Project Structure
 

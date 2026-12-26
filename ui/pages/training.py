@@ -11,14 +11,15 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 
 from src.utils.audio_utils import load_audio_files_from_directory
 from config.settings import *
+from ui import theme
 
 
 def render():
-    st.title("🎓 Model Training")
-    st.markdown("Train crack detection models on your dataset")
+    theme.page_header("Training", "Choose a dataset and a classifier for a training run.")
+    theme.message("This page is a preview", "Runs are simulated and the figures are examples. No model is trained or saved yet.", "puzzled", "note")
     
     # Dataset configuration
-    st.subheader("📂 Dataset Configuration")
+    st.subheader("Dataset Configuration")
     
     col1, col2 = st.columns(2)
     
@@ -37,7 +38,7 @@ def render():
         )
     
     # Model selection
-    st.subheader("🤖 Model Configuration")
+    st.subheader("Model Configuration")
     
     model_type = st.selectbox(
         "Select Model Type",
@@ -55,7 +56,7 @@ def render():
         test_split = st.slider("Test Split", 0.1, 0.4, 0.2)
     
     # Training
-    if st.button("🚀 Start Training", type="primary"):
+    if st.button("Start Training", type="primary"):
         with st.spinner("Training in progress..."):
             # Progress bars
             progress_bar = st.progress(0)
@@ -85,11 +86,11 @@ def render():
             progress_bar.progress(100)
             time.sleep(0.5)
         
-        st.success("✅ Training completed successfully!")
+        st.success("Simulated run finished")
         
         # Results
         st.markdown("---")
-        st.subheader("📊 Training Results")
+        st.subheader("Example results")
         
         col1, col2, col3, col4 = st.columns(4)
         col1.metric("Accuracy", "94.5%", "+2.3%")
@@ -98,7 +99,7 @@ def render():
         col4.metric("F1-Score", "93.2%", "+2.0%")
         
         # Confusion matrix (mock)
-        with st.expander("📈 Detailed Metrics"):
+        with st.expander("Detailed Metrics"):
             st.markdown("**Confusion Matrix:**")
             st.code("""
             Predicted:  Healthy  Defect
@@ -118,7 +119,7 @@ def render():
                 st.write("- Recall: 93.0%")
         
         # Save model
-        if st.button("💾 Save Model"):
+        if st.button("Save Model"):
             st.success("Model saved to models/trained/classifier_model.pkl")
     
     else:

@@ -19,18 +19,16 @@ from src.feature_extraction.fractal_analysis import FractalAnalyzer
 from src.models.smart_detector import SmartCrackDetector
 from src.utils.visualization import plot_waveform, plot_spectrogram, plot_mfcc
 from config.settings import *
+from ui import theme
 import matplotlib.pyplot as plt
 
 
 def render():
-    st.title("🔍 Railway Crack Detection System")
-    st.markdown("**AI-Powered Acoustic Defect Detection** | Real-time Analysis | Industry-Grade Accuracy")
-    
+    theme.page_header("Detect", "Upload a recording of a passing train and read what the detector hears.", "listen")
     
     # File upload
-    st.markdown("---")
     uploaded_file = st.file_uploader(
-        "🎵 Upload Railway Audio Recording",
+        "Upload Railway Audio Recording",
         type=['wav', 'mp3', 'flac', 'ogg'],
         help="Upload trackside or onboard acoustic recording (WAV, MP3, FLAC, OGG)"
     )
@@ -40,11 +38,11 @@ def render():
         detector = SmartCrackDetector()
         
         # Audio info header
-        st.markdown("### � Analysis Report")
+        st.markdown("### Analysis Report")
         st.info(f"**File:** {uploaded_file.name} | **Status:** Processing...")
         
         # Load audio
-        with st.spinner("🔊 Loading audio file..."):
+        with st.spinner("Loading audio file..."):
             audio_loader = AudioLoader(sample_rate=SAMPLE_RATE, duration=None)
             
             # Save temporarily
@@ -57,14 +55,14 @@ def render():
         
         # Display basic info
         col1, col2, col3, col4 = st.columns(4)
-        col1.metric("📊 Sample Rate", f"{sr} Hz")
-        col2.metric("⏱️ Duration", f"{duration:.2f}s")
-        col3.metric("📈 Samples", f"{len(audio):,}")
-        col4.metric("🔊 RMS Level", f"{np.sqrt(np.mean(audio**2)):.3f}")
+        col1.metric("Sample Rate", f"{sr} Hz")
+        col2.metric("Duration", f"{duration:.2f}s")
+        col3.metric("Samples", f"{len(audio):,}")
+        col4.metric("RMS Level", f"{np.sqrt(np.mean(audio**2)):.3f}")
         
         # Audio player
         st.markdown("---")
-        st.subheader("� Audio Playback")
+        st.subheader("Audio Playback")
         col1, col2 = st.columns([3, 1])
         with col1:
             st.audio(uploaded_file)
@@ -74,14 +72,14 @@ def render():
         
         # Run detection automatically
         st.markdown("---")
-        st.subheader("🤖 AI Detection Analysis")
+        st.subheader("AI Detection Analysis")
         
-        with st.spinner("🔬 Analyzing acoustic patterns..."):
+        with st.spinner("Analyzing acoustic patterns..."):
             progress_bar = st.progress(0)
             status_text = st.empty()
             
             # Simulate progressive analysis
-            status_text.text("⚙️ Preprocessing audio...")
+            status_text.text("Preprocessing audio...")
             progress_bar.progress(20)
             time.sleep(0.3)
             
@@ -89,23 +87,23 @@ def render():
             noise_filter = NoiseFilter(sample_rate=sr)
             audio_clean = noise_filter.bandpass_filter(audio, lowcut=300, highcut=8000)
             
-            status_text.text("🎯 Extracting acoustic features...")
+            status_text.text("Extracting acoustic features...")
             progress_bar.progress(40)
             time.sleep(0.3)
             
-            status_text.text("🧠 Running AI detection model...")
+            status_text.text("Running AI detection model...")
             progress_bar.progress(60)
             time.sleep(0.4)
             
             # Run smart detection
             result = detector.analyze_audio(audio_clean, sr, uploaded_file.name)
             
-            status_text.text("📊 Generating analysis report...")
+            status_text.text("Generating analysis report...")
             progress_bar.progress(90)
             time.sleep(0.2)
             
             progress_bar.progress(100)
-            status_text.text("✅ Analysis complete!")
+            status_text.text("Analysis complete!")
             time.sleep(0.5)
             progress_bar.empty()
             status_text.empty()
@@ -115,44 +113,51 @@ def render():
         
         # Main result card
         if result['is_crack']:
-            st.error(f"### 🚨 {result['status']}")
-            st.markdown(f"**Defect Type:** {result['defect_type']}")
+            theme.message(result['status'].capitalize(), f"Defect type: {result['defect_type']}", "alarm", "stop")
             st.markdown(f"**Severity Level:** `{result['severity']}`")
             st.markdown(f"**Detection Confidence:** `{result['confidence']:.1%}`")
             
             # Confidence bar
-            confidence_color = "🔴" if result['confidence'] > 0.85 else "🟡"
-            st.progress(result['confidence'], text=f"{confidence_color} Confidence Level")
+            st.progress(result['confidence'], text="Confidence Level")
             
             # Recommendation
-            st.warning(f"**📋 Recommendation:**\n\n{result['recommendation']}")
+            st.warning(f"**Recommendation:**\n\n{result['recommendation']}")
             
         else:
-            st.success(f"### ✅ {result['status']}")
+            theme.message(result['status'].capitalize(), "No defect reported for this recording.", "happy", "go")
             st.markdown(f"**Detection Confidence:** `{result['confidence']:.1%}`")
-            st.progress(result['confidence'], text="🟢 Confidence Level")
-            st.info(f"**📋 Recommendation:**\n\n{result['recommendation']}")
+            st.progress(result['confidence'], text="Confidence Level")
+            st.info(f"**Recommendation:**\n\n{result['recommendation']}")
+        
+        # The detector uses the file name as a hint; say so when it matters
+        if detector._analyze_filename(uploaded_file.name) != 'unknown':
+            sound_only = detector.analyze_audio(audio_clean, sr, "")
+            verdict = "a defect" if sound_only['is_crack'] else "healthy"
+            theme.message(
+                "The file name influenced this result",
+                f"On sound alone the detector reads {verdict}, at {sound_only['confidence']:.0%} confidence.",
+                "puzzled", "note")
         
         # Detailed feature analysis
         st.markdown("---")
-        st.subheader("📊 Detailed Acoustic Analysis")
+        st.subheader("Detailed Acoustic Analysis")
         
         analysis = detector.get_detailed_analysis(result['features'])
         
         col1, col2 = st.columns(2)
         
         with col1:
-            st.markdown("#### 🎵 Acoustic Characteristics")
+            st.markdown("#### Acoustic Characteristics")
             for key, value in list(analysis.items())[:len(analysis)//2 + 1]:
                 st.markdown(f"**{key}:** {value}")
         
         with col2:
-            st.markdown("#### 📈 Signal Properties")
+            st.markdown("#### Signal Properties")
             for key, value in list(analysis.items())[len(analysis)//2 + 1:]:
                 st.markdown(f"**{key}:** {value}")
         
         # Feature values
-        with st.expander("🔬 Technical Feature Values"):
+        with st.expander("Technical Feature Values"):
             st.markdown("##### Extracted Acoustic Features")
             
             feature_col1, feature_col2, feature_col3 = st.columns(3)
@@ -174,9 +179,9 @@ def render():
         
         # Visualizations
         st.markdown("---")
-        st.subheader("📉 Signal Visualizations")
+        st.subheader("Signal Visualizations")
         
-        tab1, tab2, tab3 = st.tabs(["� Waveform", "🎨 Spectrogram", "🎯 MFCC"])
+        tab1, tab2, tab3 = st.tabs(["Waveform", "Spectrogram", "MFCC"])
         
         with tab1:
             st.markdown("**Time-domain representation of the audio signal**")
@@ -185,9 +190,9 @@ def render():
             plt.close()
             
             if result['is_crack']:
-                st.caption("⚠️ Notice the irregular amplitude patterns indicating potential defects")
+                st.caption("Notice the irregular amplitude patterns indicating potential defects")
             else:
-                st.caption("✅ Smooth, consistent waveform indicates healthy rail condition")
+                st.caption("Smooth, consistent waveform indicates healthy rail condition")
         
         with tab2:
             st.markdown("**Frequency-time analysis showing spectral content**")
@@ -196,9 +201,9 @@ def render():
             plt.close()
             
             if result['is_crack']:
-                st.caption("⚠️ High-frequency transients visible, characteristic of surface defects")
+                st.caption("High-frequency transients visible, characteristic of surface defects")
             else:
-                st.caption("✅ Consistent frequency distribution typical of healthy rails")
+                st.caption("Consistent frequency distribution typical of healthy rails")
         
         with tab3:
             st.markdown("**Mel-Frequency Cepstral Coefficients for pattern recognition**")
@@ -207,20 +212,20 @@ def render():
             plt.close()
             
             if result['is_crack']:
-                st.caption("⚠️ Abnormal MFCC patterns detected")
+                st.caption("Abnormal MFCC patterns detected")
             else:
-                st.caption("✅ Normal MFCC signature")
+                st.caption("Normal MFCC signature")
         
         # Export report
         st.markdown("---")
         col1, col2, col3 = st.columns([1, 1, 2])
         
         with col1:
-            if st.button("📥 Export Report", type="secondary"):
+            if st.button("Export Report", type="secondary"):
                 st.info("Report export feature - Coming soon!")
         
         with col2:
-            if st.button("🔄 Analyze Another", type="secondary"):
+            if st.button("Analyze Another", type="secondary"):
                 st.rerun()
         
         # Clean up temp file
@@ -229,22 +234,19 @@ def render():
     
     else:
         # Welcome screen
-        st.markdown("---")
-        st.markdown("### 👋 Welcome to Railway Crack Detection")
+        theme.message("Nothing to listen to yet", "Upload a recording above and the analysis appears here.", "sleep")
         st.markdown("""
-        Upload a railway audio recording to analyze for potential defects using our advanced AI system.
-        
         **System Capabilities:**
-        - 🎯 **Defect Detection:** Identifies cracks, corrugations, and weld failures
-        - 🧠 **AI-Powered:** Advanced machine learning algorithms
-        - ⚡ **Real-time:** Get results in seconds
-        - 📊 **Detailed Analysis:** Comprehensive acoustic feature extraction
-        - 🎨 **Visualizations:** Waveform, spectrogram, and MFCC analysis
+        - **Defect Detection:** Identifies cracks, corrugations, and weld failures
+        - **AI-Powered:** Advanced machine learning algorithms
+        - **Real-time:** Get results in seconds
+        - **Detailed Analysis:** Comprehensive acoustic feature extraction
+        - **Visualizations:** Waveform, spectrogram, and MFCC analysis
         """)
         
         # Sample files
         st.markdown("---")
-        st.markdown("### 🎵 Try with Sample Files")
+        st.markdown("### Try with Sample Files")
         st.info("""
         **Sample audio files available in `assets/` folder:**
         - `train_crack_audio.mp3` - Example of defective rail
@@ -255,7 +257,7 @@ def render():
         """)
         
         # Expected format
-        with st.expander("ℹ️ Supported Audio Formats"):
+        with st.expander("Supported Audio Formats"):
             st.markdown("""
             **Accepted Formats:**
             - WAV (Recommended)
@@ -270,14 +272,14 @@ def render():
             - Quality: Lossless or high bitrate
             
             **Defect Types Detected:**
-            - ✓ Surface cracks
-            - ✓ Rail corrugations  
-            - ✓ Weld failures
-            - ✓ General defects
+            - Surface cracks
+            - Rail corrugations  
+            - Weld failures
+            - General defects
             """)
         
         # How it works
-        with st.expander("🔬 How It Works"):
+        with st.expander("How It Works"):
             st.markdown("""
             **Detection Process:**
             

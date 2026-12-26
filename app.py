@@ -13,58 +13,47 @@ sys.path.append(str(Path(__file__).parent / "src"))
 # Configure page
 st.set_page_config(
     page_title="Railway Crack Detection",
-    page_icon="🚂",
+    page_icon="web/static/img/mark.svg",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS
-st.markdown("""
-    <style>
-    .main {
-        padding: 2rem;
-    }
-    .stButton>button {
-        width: 100%;
-        background-color: #FF4B4B;
-        color: white;
-    }
-    .uploadedFile {
-        background-color: #f0f2f6;
-        padding: 1rem;
-        border-radius: 0.5rem;
-    }
-    </style>
-""", unsafe_allow_html=True)
+from ui import theme
 
-# Sidebar navigation
-st.sidebar.title("🚂 Railway Crack Detection")
-st.sidebar.markdown("---")
+theme.apply()
+theme.brand()
+
+# Sidebar navigation. The website links here with ?page=training and so on.
+PAGES = ["Detect", "Training", "Analytics", "Settings"]
+wanted = st.experimental_get_query_params().get("page", [""])[0].capitalize()
 
 page = st.sidebar.radio(
     "Navigation",
-    ["🏠 Home", "🎓 Training", "📊 Analytics", "⚙️ Settings"]
+    PAGES,
+    index=PAGES.index(wanted) if wanted in PAGES else 0,
+    label_visibility="collapsed"
 )
 
 # Route to pages
-if page == "🏠 Home":
+if page == "Detect":
     from ui.pages import home
     home.render()
-elif page == "🎓 Training":
+elif page == "Training":
     from ui.pages import training
     training.render()
-elif page == "📊 Analytics":
+elif page == "Analytics":
     from ui.pages import analytics
     analytics.render()
-elif page == "⚙️ Settings":
+elif page == "Settings":
     from ui.pages import settings
     settings.render()
 
 # Footer
 st.sidebar.markdown("---")
 st.sidebar.markdown("""
-    ### About
-    Real-time railway crack detection using:
+    **About**
+
+    Acoustic screening for railway track, using:
     - **MFCC** features
     - **Spectral** analysis
     - **Fractal** dimensions

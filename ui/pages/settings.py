@@ -9,14 +9,14 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
 from config.settings import *
+from ui import theme
 
 
 def render():
-    st.title("⚙️ System Settings")
-    st.markdown("Configure detection parameters and system preferences")
+    theme.page_header("Settings", "Detection parameters and system preferences.")
     
     # Audio Processing Settings
-    st.subheader("🎵 Audio Processing")
+    st.subheader("Audio Processing")
     
     col1, col2 = st.columns(2)
     
@@ -59,7 +59,7 @@ def render():
     
     # Detection Settings
     st.markdown("---")
-    st.subheader("🎯 Detection Thresholds")
+    st.subheader("Detection Thresholds")
     
     col1, col2 = st.columns(2)
     
@@ -85,7 +85,7 @@ def render():
     
     # Model Settings
     st.markdown("---")
-    st.subheader("🤖 Model Configuration")
+    st.subheader("Model Configuration")
     
     col1, col2 = st.columns(2)
     
@@ -119,7 +119,7 @@ def render():
     
     # Data Paths
     st.markdown("---")
-    st.subheader("📂 Data Directories")
+    st.subheader("Data Directories")
     
     st.text_input("Raw Data Directory", value=str(RAW_DATA_DIR), disabled=True)
     st.text_input("Processed Data Directory", value=str(PROCESSED_DATA_DIR), disabled=True)
@@ -131,16 +131,16 @@ def render():
     col1, col2, col3 = st.columns([1, 1, 2])
     
     with col1:
-        if st.button("💾 Save Settings", type="primary"):
+        if st.button("Save Settings", type="primary"):
             st.success("Settings saved successfully!")
     
     with col2:
-        if st.button("🔄 Reset to Defaults"):
+        if st.button("Reset to Defaults"):
             st.info("Settings reset to defaults")
     
     # System Info
     st.markdown("---")
-    st.subheader("ℹ️ System Information")
+    st.subheader("System Information")
     
     info_col1, info_col2 = st.columns(2)
     
