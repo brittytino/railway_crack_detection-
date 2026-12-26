@@ -15,7 +15,7 @@ import joblib
 import numpy as np
 
 from config.settings import BASE_DIR
-from src.detection.features import SIGN_KEYS, SR, WINDOW, signs, split_windows, window_features
+from src.detection.features import PASSBY_LIMIT, SIGN_KEYS, SR, WINDOW, fluctuation, signs, split_windows, window_features
 from src.detection.training import FORMAT, pool
 from src.preprocessing.noise_filter import NoiseFilter
 
@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODEL = BASE_DIR / "models" / "default" / "rail_model.joblib"
 CUSTOM_MODEL = BASE_DIR / "models" / "trained" / "rail_model.joblib"
 
+SIMULATED = "simulated recordings"
 NAMES = {"healthy": "Healthy rail", "crack": "Surface crack", "corrugation": "Rail corrugation",
          "weld_failure": "Weld failure", "defect": "Defect"}
 
@@ -71,8 +72,11 @@ class RailDetector:
 
         flagged = bool(score >= limit)
         kind = b["classes"][1 + int(probs[1:].argmax())]
-        if distance > b["familiar_limit"]:
-            verdict = "unsure"
+        reason = None
+        if fluctuation(clean, sr) < PASSBY_LIMIT:
+            verdict, reason = "unsure", "no_train"
+        elif distance > b["familiar_limit"]:
+            verdict, reason = "unsure", "unfamiliar"
         else:
             verdict = "defect" if flagged else "healthy"
         measured = signs(clean, sr)
@@ -81,6 +85,8 @@ class RailDetector:
         confidence = float(centred if flagged else 1 - centred)
         return {
             "verdict": verdict,
+            "reason": reason,
+            "simulated_model": self.report["source"] == SIMULATED,
             "status": {"unsure": "NO VERDICT", "defect": "DEFECT DETECTED", "healthy": "HEALTHY"}[verdict],
             "is_crack": verdict == "defect",
             "defect_type": NAMES[kind] if verdict == "defect" else None,
@@ -94,12 +100,14 @@ class RailDetector:
             "features": measured,
             "signs": [{"key": k, "value": measured[k], "low": b["healthy_ranges"][k][0], "high": b["healthy_ranges"][k][1],
                        "outside": bool(measured[k] > b["healthy_ranges"][k][1])} for k in SIGN_KEYS],
-            "recommendation": self._recommend(verdict, confidence),
+            "recommendation": self._recommend(verdict, confidence, reason),
             "filtered": clean,
         }
 
     @staticmethod
-    def _recommend(verdict: str, confidence: float) -> str:
+    def _recommend(verdict: str, confidence: float, reason: Optional[str]) -> str:
+        if reason == "no_train":
+            return "This sounds like steady noise, with no train passing. Record while a train goes by."
         if verdict == "unsure":
             return ("This recording is unlike anything the model was trained on, so any verdict would be a guess. "
                     "Train the model on labelled recordings from your own microphone and track.")

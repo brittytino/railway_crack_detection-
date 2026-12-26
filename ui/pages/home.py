@@ -88,7 +88,9 @@ def render():
         
         if result['verdict'] != 'unsure':
             st.progress(result['defect_score'], text=f"Defect score {result['defect_score']:.0%}. From 50% it counts as a defect.")
-            st.caption(f"The model in use was trained on {detector.report['source']}.")
+            if result['simulated_model']:
+                theme.message("Treat this as an experiment", "The model learned from simulated trains and has not "
+                              "been tested on real track.", "puzzled", "note")
             
             # Detailed analysis
             st.markdown("---")

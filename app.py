@@ -54,9 +54,7 @@ st.sidebar.markdown("""
     **About**
 
     Acoustic screening for railway track, using:
-    - **MFCC** features
-    - **Spectral** analysis
-    - **Fractal** dimensions
-    - **GenAI** augmentation
-    - **Ensemble** ML models
+    - **MFCC** and **spectral** features
+    - **Impact**, rhythm and tone measures
+    - **Random Forest**, **XGBoost** and **SVM** voting together
 """)

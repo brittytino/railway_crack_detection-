@@ -9,6 +9,7 @@ from typing import List, Tuple
 
 import librosa
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import butter, sosfiltfilt
 from scipy.stats import kurtosis
 
@@ -25,6 +26,23 @@ SIGN_KEYS = ("zero_crossing_rate_mean", "spectral_centroid_mean", "high_freq_ene
              "onset_strength_std", "num_peaks", "rms_energy_std")
 
 BANDS = ((300, 800), (800, 2000), (2000, 4000), (4000, 7800))
+
+
+# Steady noise scores about 1.0 (at most 1.3 in 200 trials). Simulated passing trains
+# scored 2.5 or more in 800 trials.
+PASSBY_LIMIT = 1.8
+
+
+def fluctuation(clean: np.ndarray, sr: int = SR) -> float:
+    """How much the sound swells and knocks, relative to steady noise."""
+    hop, span = 256, 8
+    power = np.abs(librosa.stft(clean, n_fft=1024, hop_length=hop)) ** 2
+    freqs = np.arange(513) * sr / 1024
+    scores = []
+    for lo, hi in BANDS:
+        level = uniform_filter1d(power[(freqs >= lo) & (freqs < hi)].sum(axis=0), span)
+        scores.append(level.std() / (level.mean() + 1e-20) * np.sqrt((hi - lo) * span * hop / sr))
+    return float(max(scores))
 
 
 def split_windows(audio: np.ndarray, sr: int = SR) -> Tuple[np.ndarray, List[float]]:

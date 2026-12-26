@@ -80,7 +80,7 @@ Here are the most likely questions an examiner will ask, with simple, confident 
 > The system takes a 'vote' from all three to give the final decision, making it much more reliable."
 
 ### 6. "What is the accuracy of your system?"
-> **Answer:** "@@VIVA@@"
+> **Answer:** "On 900 simulated recordings it had never heard, it caught **92% of defects** with **10% false alarms**. In harsher simulated conditions it caught 72%. It has not been tested on real track yet, because there is no public set of labelled rail-crack recordings."
 
 ### 7. "Can this run in real-time?"
 > **Answer:** "Yes. The feature extraction is computationally efficient. A 3-second audio clip is processed in milliseconds, making it suitable for live monitoring."

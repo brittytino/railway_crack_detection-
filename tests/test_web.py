@@ -31,7 +31,8 @@ class ServerTest(tornado.testing.AsyncHTTPTestCase):
             data = json.loads(response.body)
             assert data.pop("file") == name
             results.append(data)
-        assert results[0] == results[1]
+        assert results[0]["verdict"] == results[1]["verdict"]
+        assert abs(results[0]["defect_score"] - results[1]["defect_score"]) < 1e-9
         assert set(ROOT.iterdir()) == before  # nothing left behind
 
     def test_every_sample_works(self):

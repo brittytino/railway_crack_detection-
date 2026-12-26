@@ -261,7 +261,7 @@ def train_from_folders(healthy_dir, defective_dir, model="ensemble", test_split=
     groups = [g for g in range(len(a)) for _ in range(copies)]
     varied = [vary(data["audio"][a[g]], rng) for g in groups]
     bundle = train([X[i] for i in a], [labels[i] for i in a], [X[i] for i in b], [labels[i] for i in b], model,
-                   f"your recordings in {healthy_dir} and {defective_dir}",
+                   "labelled recordings supplied by this site’s operator",
                    extract_all(varied) if varied else None, groups, progress)
     bundle["report"].update(unreadable=data["unreadable"], repeats=data["repeats"])
     return bundle

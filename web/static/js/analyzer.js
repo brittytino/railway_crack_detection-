@@ -81,13 +81,15 @@ export function initAnalyzer() {
       <div class="verdict">
         <div><p class="verdict-file">${esc(button ? button.textContent : d.file)}</p>
           <h3>${title}</h3>
-          <p>${unsure ? '<span class="pill">Unfamiliar recording</span>' : `<span class="pill ${bad ? 'stop' : 'go'}">Defect score ${pct(d.defect_score)}</span>`}</p>
+          <p>${unsure ? `<span class="pill">${d.reason === 'no_train' ? 'No train heard' : 'Unfamiliar recording'}</span>` : `<span class="pill ${bad ? 'stop' : 'go'}">Defect score ${pct(d.defect_score)}</span>`}</p>
         </div>
         <div class="verdict-tapper"></div>
         <p class="rec">${esc(d.recommendation)}</p>
       </div>
+      ${d.simulated_model && !unsure && !d.file.startsWith('passby_') ? `<div class="conflict"><strong>Treat this as an experiment</strong>
+        The model learned from simulated trains and has not been tested on real track.</div>` : ''}
       <div class="wave-box">
-        ${unsure ? '' : `<p class="heat-label">Where it heard damage</p>`}
+        ${unsure ? '' : `<p class="heat-label">Damage heard, moment by moment</p>`}
         <canvas role="img" aria-label="Waveform of the filtered recording"></canvas>
         ${unsure ? '' : `<div class="heat" role="img" aria-label="${d.timeline.map((x) => `${x.start.toFixed(1)} seconds: ${pct(x.score)}`).join(', ')}">${heat(d)}</div>`}
         <div class="wave-bar">

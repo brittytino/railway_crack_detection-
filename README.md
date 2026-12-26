@@ -89,9 +89,12 @@ Animation uses [GSAP](https://gsap.com) (`web/static/vendor`, its own no-charge 
 
 `src/detection` holds a trained ensemble (Random Forest, XGBoost, SVM) that hears the audio only. File names never
 reach it. It scores each three-second window, averages them, and gives **no verdict** when a recording is unlike
-anything it was trained on.
+anything it was trained on, or has no passing train in it.
 
-@@RESULTS@@
+| On trains it had never heard | Defects caught | False alarms on healthy rail |
+| --- | --- | --- |
+| 900 simulated, same conditions as training | 92% (95% range 89 to 94%) | 10% (8 to 14%) |
+| 900 simulated, harsher conditions | 72% (68 to 76%) | 13% (11 to 17%) |
 
 **It has not been tested on real track.** No public set of labelled rail-crack recordings was found, so the bundled
 model learned from `src/simulation/passby.py`, which simulates trains with random speed, axles, background, microphone

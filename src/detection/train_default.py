@@ -12,7 +12,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 
-from src.detection.detector import DEFAULT_MODEL
+from src.detection.detector import DEFAULT_MODEL, SIMULATED
 from src.detection.training import _predict, evaluate, extract_all, train
 from src.simulation.passby import CLASSES, HARSH, TYPICAL, simulate
 
@@ -46,7 +46,7 @@ def main():
         if args.cache:
             joblib.dump((fit, test, harsh), args.cache)
     print(f"Features ready after {time.time() - started:.0f} s", flush=True)
-    bundle = train(fit, fit_y, test, test_y, "ensemble", "simulated recordings",
+    bundle = train(fit, fit_y, test, test_y, "ensemble", SIMULATED,
                    progress=lambda step, share: print(f"  {share:4.0%} {step}", flush=True))
     y = np.array([bundle["classes"].index(k) for k in harsh_y])
     bundle["report"]["harsh"] = evaluate(_predict(bundle["model"], harsh), y, bundle["threshold"], bundle["classes"])

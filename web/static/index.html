@@ -85,7 +85,7 @@
           <span>WAV, MP3, FLAC or OGG, up to 50 MB. Three to ten seconds works best.</span>
         </label>
         <fieldset class="samples">
-          <legend>Or use one from the project</legend>
+          <legend>Or try a clear example</legend>
           <button type="button" data-sample="passby_a.ogg"><b>Simulated train, healthy rail</b><i>6 s</i></button>
           <button type="button" data-sample="passby_b.ogg"><b>Simulated train, surface crack</b><i>6 s</i></button>
           <button type="button" data-sample="passby_c.ogg"><b>Simulated train, corrugation</b><i>6 s</i></button>
@@ -206,7 +206,7 @@
       <details open><summary>Can this clear a rail as safe?</summary><p>No. It learned from simulated trains and has not been tested on inspected track. Use it to explore acoustic screening, never in place of an inspection.</p></details>
       <details><summary>Why simulated trains?</summary><p>We found no public set of labelled rail-crack recordings. The simulator varies speed, axle spacing, background and microphone, and adds harmless knocks and squeals so the model has to tell them apart. Real track will differ, which is why the workspace lets you train on your own recordings.</p></details>
       <details><summary>What does the score mean?</summary><p>It is how strongly the model leans towards a defect, scaled so that 50% is the point where it reports one. It is not the chance that your rail is cracked.</p></details>
-      <details><summary>Why did I get no verdict?</summary><p>Your recording sounded unlike everything the model was trained on, so any answer would be a guess. Training on recordings from your own microphone fixes this.</p></details>
+      <details><summary>Why did I get no verdict?</summary><p>Either no passing train could be heard, or the recording was unlike everything the model was trained on, so any answer would be a guess. Training on your own recordings helps with the second.</p></details>
       <details><summary>What happens to my recording?</summary><p>It is sent to the server running this site, analysed, and deleted straight away. It is not used for training.</p></details>
       <details><summary>What should I record?</summary><p>A single train passing, three to ten seconds long, at 22,050 Hz or higher. WAV keeps the most detail. Stereo is mixed down to mono.</p></details>
     </div>
